@@ -1,0 +1,7 @@
+{
+    "files.associations": {
+        "*.py": "python",
+        "stdbool.h": "c",
+        "goose_publisher.h": "c"
+    }
+}
