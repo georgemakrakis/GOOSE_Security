@@ -3,5 +3,8 @@
         "*.py": "python",
         "stdbool.h": "c",
         "goose_publisher.h": "c"
-    }
+    },
+
+    "git.enableCommitSigning": true,
 }
+
