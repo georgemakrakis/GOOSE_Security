@@ -38,6 +38,7 @@
 #include "goose_receiver_internal.h"
 
 #include <sodium.h>
+#include <time.h>
 #include <blake2.h>
 #include "api.h"  // Include the correct API header for Ascon-MAC
 
@@ -732,28 +733,35 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
             //     printf("Last data\n");
             // }
             
-            printf("TAG is: %.2x\n", tag);
-            printf("bufPosExt is: %d\n", bufPosExt);
-            printf("elementLength is: %d\n", elementLength);
+            // printf("TAG is: %.2x\n", tag);
+            // printf("bufPosExt is: %d\n", bufPosExt);
+            // printf("elementLength is: %d\n", elementLength);
             
+            // Start measuring time
+            struct timespec start, end;
+
             if(tag == 0x30) {
+                
+                clock_gettime(CLOCK_MONOTONIC, &start); // Start time
+    
                 bufPosExt = BerDecoder_decodeLength(buffer, &elementLength, extensionPos, apduLength);
-                printf("bufPosExt is: %d\n", bufPosExt);
-                printf("elementLength is: %d\n", elementLength);
+    
+                // printf("bufPosExt is: %d\n", bufPosExt);
+                // printf("elementLength is: %d\n", elementLength);
             }
 
             if(tag == 0x8f) { /* authentication TLV */
                 
-                printf("Crypto Algo %s\n", GooseReceiver_getCryptoAlgo(self));
+                // printf("Crypto Algo %s\n", GooseReceiver_getCryptoAlgo(self));
                 
                 unsigned char extension[elementLength];
                 memcpy(extension, buffer + bufPosExt, elementLength);
                 
-                printf("Extension is: \n");
-                for(int i = 0; i < elementLength; i++){
-                    printf("%.2x", extension[i]);
-                }
-                printf("\n");
+                // printf("Extension is: \n");
+                // for(int i = 0; i < elementLength; i++){
+                //     printf("%.2x", extension[i]);
+                // }
+                // printf("\n");
 
                 
 
@@ -767,38 +775,40 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                     unsigned char message [max_size];
                     memmove(message, buffer, max_size);
 
-                    printf("Message is: \n");
-                    for(int i = 0; i < max_size; i++){
-                        printf("%.2x", message[i]);
-                    }
-                    printf(" for size %d \n", max_size);
+                    // printf("Message is: \n");
+                    // for(int i = 0; i < max_size; i++){
+                    //     printf("%.2x", message[i]);
+                    // }
+                    // printf(" for size %d \n", max_size);
 
                     unsigned char hash[crypto_auth_hmacsha256_BYTES];
-                    // to obtain a key
-                    // unsigned char key[crypto_auth_hmacsha256_KEYBYTES];
-                    // crypto_auth_hmacsha256_keygen(key);
 
                     // TODO: key should be passed as parameter from the C file that is using this lib
                     unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
 
                     crypto_auth_hmacsha256(hash, message, max_size, key);
 
-                    // uint8_t macOctetString[crypto_auth_hmacsha256_BYTES];
-                    // memmove(macOctetString, hash, crypto_auth_hmacsha256_BYTES);
-
-                    printf("Hash is: \n");
-                    for(unsigned int i = 0; i < crypto_auth_hmacsha256_BYTES; i++){
-                        printf("%.2x", hash[i]);
-                    }
-                    printf("\n");
+                    // printf("Hash is: \n");
+                    // for(unsigned int i = 0; i < crypto_auth_hmacsha256_BYTES; i++){
+                    //     printf("%.2x", hash[i]);
+                    // }
+                    // printf("\n");
 
                     
-                    if (strncmp(extension, hash, crypto_auth_hmacsha256_BYTES) == 0){
-                        printf("Verification successful\n");
-                    }
-                    else{
+                    if (strncmp(extension, hash, crypto_auth_hmacsha256_BYTES) != 0){
                         printf("Verification not successful, please abort...\n");
                     }
+                    else{
+
+                        clock_gettime(CLOCK_MONOTONIC, &end); // End time
+                        // Calculate time difference in milliseconds
+                        double time_spent = (end.tv_sec - start.tv_sec) * 1000.0; // Seconds to milliseconds
+                        time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
+                        
+                        printf("HMAC Time measured: %.8f milliseconds.\n", time_spent);
+                        
+                    }
+            
                 }
                 else if (strncmp(GooseReceiver_getCryptoAlgo(self), "blake2b", 7) == 0){
                     int max_size = fullEnd - (crypto_generichash_BYTES) +1;
@@ -810,16 +820,13 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                     unsigned char message [max_size];
                     memmove(message, buffer, max_size);
 
-                    printf("Message is: \n");
-                    for(int i = 0; i < max_size; i++){
-                        printf("%.2x", message[i]);
-                    }
-                    printf(" for size %d \n", max_size);
+                    // printf("Message is: \n");
+                    // for(int i = 0; i < max_size; i++){
+                    //     printf("%.2x", message[i]);
+                    // }
+                    // printf(" for size %d \n", max_size);
 
                     unsigned char hash[crypto_generichash_BYTES];
-                    // to obtain a key
-                    // unsigned char key[crypto_generichash_BYTES];
-                    // crypto_auth_hmacsha256_keygen(key);
 
                     // TODO: key should be passed as parameter from the C file that is using this lib
                     unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
@@ -830,22 +837,27 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                         key, sizeof(key)
                     );
 
-                    // uint8_t macOctetString[crypto_auth_hmacsha256_BYTES];
-                    // memmove(macOctetString, hash, crypto_auth_hmacsha256_BYTES);            
-
-                    printf("Hash is: \n");
-                    for(unsigned int i = 0; i < crypto_generichash_BYTES; i++){
-                        printf("%.2x", hash[i]);
-                    }
-                    printf("\n");
+                    // printf("Hash is: \n");
+                    // for(unsigned int i = 0; i < crypto_generichash_BYTES; i++){
+                    //     printf("%.2x", hash[i]);
+                    // }
+                    // printf("\n");
 
                     
-                    if (strncmp(extension, hash, crypto_generichash_BYTES) == 0){
-                        printf("Verification successful\n");
-                    }
-                    else{
+                    if (strncmp(extension, hash, crypto_generichash_BYTES) != 0){
                         printf("Verification not successful, please abort...\n");
                     }
+                    else{
+
+                        clock_gettime(CLOCK_MONOTONIC, &end); // End time
+                        // Calculate time difference in milliseconds
+                        double time_spent = (end.tv_sec - start.tv_sec) * 1000.0; // Seconds to milliseconds
+                        time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
+                        
+                        printf("BLAKE2b Time measured: %.8f milliseconds.\n", time_spent);
+                        
+                    }
+                    
                 }
                 else if (strncmp(GooseReceiver_getCryptoAlgo(self), "blake2s", 7) == 0){
                     int max_size = fullEnd - (BLAKE2S_OUTBYTES) +1;
@@ -857,38 +869,41 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                     unsigned char message [max_size];
                     memmove(message, buffer, max_size);
 
-                    printf("Message is: \n");
-                    for(int i = 0; i < max_size; i++){
-                        printf("%.2x", message[i]);
-                    }
-                    printf(" for size %d \n", max_size);
+                    // printf("Message is: \n");
+                    // for(int i = 0; i < max_size; i++){
+                    //     printf("%.2x", message[i]);
+                    // }
+                    // printf(" for size %d \n", max_size);
 
                     unsigned char hash[BLAKE2S_OUTBYTES];
-                    // to obtain a key
-                    // unsigned char key[crypto_generichash_BYTES];
-                    // crypto_auth_hmacsha256_keygen(key);
 
                     // TODO: key should be passed as parameter from the C file that is using this lib
                     unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
 
                     blake2s(hash, BLAKE2S_OUTBYTES, message, max_size, key, BLAKE2S_KEYBYTES);
 
-                    // uint8_t macOctetString[crypto_auth_hmacsha256_BYTES];
-                    // memmove(macOctetString, hash, crypto_auth_hmacsha256_BYTES);            
 
-                    printf("Hash is: \n");
-                    for(unsigned int i = 0; i < BLAKE2S_OUTBYTES; i++){
-                        printf("%.2x", hash[i]);
-                    }
-                    printf("\n");
+                    // printf("Hash is: \n");
+                    // for(unsigned int i = 0; i < BLAKE2S_OUTBYTES; i++){
+                    //     printf("%.2x", hash[i]);
+                    // }
+                    // printf("\n");
 
                     
-                    if (strncmp(extension, hash, BLAKE2S_OUTBYTES) == 0){
-                        printf("Verification successful\n");
-                    }
-                    else{
+                    if (strncmp(extension, hash, BLAKE2S_OUTBYTES) != 0){
                         printf("Verification not successful, please abort...\n");
                     }
+                    else{
+
+                        clock_gettime(CLOCK_MONOTONIC, &end); // End time
+                        // Calculate time difference in milliseconds
+                        double time_spent = (end.tv_sec - start.tv_sec) * 1000.0; // Seconds to milliseconds
+                        time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
+                        
+                        printf("BLAKE2s Time measured: %.8f milliseconds.\n", time_spent);
+                        
+                    }
+                    
                 }
                 else if (strncmp(GooseReceiver_getCryptoAlgo(self), "ascon", 5) == 0){
                     int max_size = fullEnd - (CRYPTO_BYTES) +1;
@@ -900,37 +915,38 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                     unsigned char message [max_size];
                     memmove(message, buffer, max_size);
 
-                    printf("ASCON Message is: \n");
-                    for(int i = 0; i < max_size; i++){
-                        printf("%.2x", message[i]);
-                    }
-                    printf(" for size %d \n", max_size);
+                    // printf("ASCON Message is: \n");
+                    // for(int i = 0; i < max_size; i++){
+                    //     printf("%.2x", message[i]);
+                    // }
+                    // printf(" for size %d \n", max_size);
 
-                    unsigned char hash[CRYPTO_BYTES];
-                    // to obtain a key
-                    // unsigned char key[crypto_generichash_BYTES];
-                    // crypto_auth_hmacsha256_keygen(key);
+                    unsigned char hash[CRYPTO_BYTES];                    
 
                     // TODO: key should be passed as parameter from the C file that is using this lib
                     unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
 
                     crypto_auth(hash, message, max_size, key);
-
-                    // uint8_t macOctetString[crypto_auth_hmacsha256_BYTES];
-                    // memmove(macOctetString, hash, crypto_auth_hmacsha256_BYTES);            
-
-                    printf("Hash is: \n");
-                    for(unsigned int i = 0; i < CRYPTO_BYTES; i++){
-                        printf("%.2x", hash[i]);
-                    }
-                    printf("\n");
+                    
+                    // printf("Hash is: \n");
+                    // for(unsigned int i = 0; i < CRYPTO_BYTES; i++){
+                    //     printf("%.2x", hash[i]);
+                    // }
+                    // printf("\n");
 
                     
-                    if (strncmp(extension, hash, CRYPTO_BYTES) == 0){
-                        printf("Verification successful\n");
+                    if (strncmp(extension, hash, CRYPTO_BYTES) != 0){
+                        printf("Verification not successful, please abort...\n");
                     }
                     else{
-                        printf("Verification not successful, please abort...\n");
+
+                        clock_gettime(CLOCK_MONOTONIC, &end); // End time
+                        // Calculate time difference in milliseconds
+                        double time_spent = (end.tv_sec - start.tv_sec) * 1000.0; // Seconds to milliseconds
+                        time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
+                        
+                        printf("ASCON Time measured: %.8f milliseconds.\n", time_spent);
+                        
                     }
                 }
 
