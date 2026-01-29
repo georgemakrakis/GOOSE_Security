@@ -69,6 +69,8 @@ main(int argc, char** argv)
         else{
             GooseReceiver_setCryptoAlgo(receiver, "hmac");
         }
+
+        GooseReceiver_setLogFile(receiver);
         
     }
     else {

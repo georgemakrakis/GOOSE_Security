@@ -60,6 +60,7 @@ struct sGooseReceiver
     LinkedList subscriberList;
 
     char* cryptoAlgo;
+    char filename[70];
 #if (CONFIG_MMS_THREADLESS_STACK == 0)
     Thread thread;
 #endif
@@ -146,6 +147,19 @@ GooseReceiver_getCryptoAlgo(GooseReceiver self)
         return self->cryptoAlgo;
     else
         return "hmac";
+}
+
+void 
+GooseReceiver_setLogFile(GooseReceiver self){
+    // Get current timestamp for the filename
+    time_t now;
+    time(&now);
+    struct tm *tm_info = localtime(&now);
+    char timestamp[20];
+    strftime(timestamp, sizeof(timestamp), "%Y%m%d_%H%M%S", tm_info);
+
+    // Create the filename with prefix and timestamp
+    snprintf(self->filename, sizeof(self->filename), "results/receiver_%s_%s.txt", GooseReceiver_getCryptoAlgo(self), timestamp);
 }
 
 
@@ -806,6 +820,15 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                         time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
                         
                         printf("HMAC Time measured: %.8f milliseconds.\n", time_spent);
+
+                        // Save the result to the file
+                        FILE *file = fopen(self->filename, "a"); // Open in append mode
+                        if (file == NULL) {
+                            perror("Error opening file");
+                            return 1;
+                        }
+                        fprintf(file, "%.8f\n", time_spent);
+                        fclose(file);
                         
                     }
             
@@ -855,6 +878,15 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                         time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
                         
                         printf("BLAKE2b Time measured: %.8f milliseconds.\n", time_spent);
+
+                        // Save the result to the file
+                        FILE *file = fopen(self->filename, "a"); // Open in append mode
+                        if (file == NULL) {
+                            perror("Error opening file");
+                            return 1;
+                        }
+                        fprintf(file, "%.8f\n", time_spent);
+                        fclose(file);
                         
                     }
                     
@@ -901,6 +933,15 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                         time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
                         
                         printf("BLAKE2s Time measured: %.8f milliseconds.\n", time_spent);
+
+                        // Save the result to the file
+                        FILE *file = fopen(self->filename, "a"); // Open in append mode
+                        if (file == NULL) {
+                            perror("Error opening file");
+                            return 1;
+                        }
+                        fprintf(file, "%.8f\n", time_spent);
+                        fclose(file);
                         
                     }
                     
@@ -946,6 +987,15 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                         time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
                         
                         printf("ASCON Time measured: %.8f milliseconds.\n", time_spent);
+
+                        // Save the result to the file
+                        FILE *file = fopen(self->filename, "a"); // Open in append mode
+                        if (file == NULL) {
+                            perror("Error opening file");
+                            return 1;
+                        }
+                        fprintf(file, "%.8f\n", time_spent);
+                        fclose(file);
                         
                     }
                 }

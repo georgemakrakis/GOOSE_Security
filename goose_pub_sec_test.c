@@ -72,8 +72,8 @@ main(int argc, char **argv)
 
         int i = 0;
 
-        for (i = 0; i < 1; i++) {
-            Thread_sleep(1000);
+        for (i = 0; i < 100; i++) {
+            Thread_sleep(100);
 
             if (i != 3) {
                 if (GoosePublisher_publish(publisher, dataSetValues) == -1) {

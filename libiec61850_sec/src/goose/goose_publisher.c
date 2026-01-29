@@ -53,6 +53,7 @@ struct sGoosePublisher {
 
     int extensionLength;
     char* cryptoAlgo;
+    char filename[70];
 
     char* goID;
     char* goCBRef;
@@ -76,6 +77,8 @@ GoosePublisher_createEx(CommParameters* parameters, const char* interfaceID, boo
     if (self) {
 
         GoosePublisher_setCryptoAlgo(self, cryptoAlgo);
+
+        GoosePublisher_setLogFile(self);
 
         if (prepareGooseBuffer(self, parameters, interfaceID, useVlanTag)) {
             self->timestamp = MmsValue_newUtcTimeByMsTime(Hal_getTimeInMs());
@@ -108,6 +111,19 @@ GoosePublisher_getCryptoAlgo(GoosePublisher self)
         return self->cryptoAlgo;
     else
         return "hmac";
+}
+
+void 
+GoosePublisher_setLogFile(GoosePublisher self){
+    // Get current timestamp for the filename
+    time_t now;
+    time(&now);
+    struct tm *tm_info = localtime(&now);
+    char timestamp[20];
+    strftime(timestamp, sizeof(timestamp), "%Y%m%d_%H%M%S", tm_info);
+
+    // Create the filename with prefix and timestamp
+    snprintf(self->filename, sizeof(self->filename), "results/publisher_%s_%s.txt", GoosePublisher_getCryptoAlgo(self), timestamp);
 }
 
 
@@ -533,6 +549,15 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
         
         printf("HMAC Time measured: %.8f milliseconds.\n", time_spent);
 
+        // Save the result to the file
+        FILE *file = fopen(self->filename, "a"); // Open in append mode
+        if (file == NULL) {
+            perror("Error opening file");
+            return 1;
+        }
+        fprintf(file, "%.8f\n", time_spent);
+        fclose(file);
+
     }
     else if (strncmp(GoosePublisher_getCryptoAlgo(self), "blake2b", 7) == 0){
         max_size = bufPos;
@@ -575,6 +600,15 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
         time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
         
         printf("BLAKE2b Time measured: %.8f milliseconds.\n", time_spent);
+
+        // Save the result to the file
+        FILE *file = fopen(self->filename, "a"); // Open in append mode
+        if (file == NULL) {
+            perror("Error opening file");
+            return 1;
+        }
+        fprintf(file, "%.8f\n", time_spent);
+        fclose(file);
     }
     else if (strncmp(GoosePublisher_getCryptoAlgo(self), "blake2s", 7) == 0){
         max_size = bufPos;
@@ -613,6 +647,15 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
         time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
         
         printf("BLAKE2s Time measured: %.8f milliseconds.\n", time_spent);
+
+        // Save the result to the file
+        FILE *file = fopen(self->filename, "a"); // Open in append mode
+        if (file == NULL) {
+            perror("Error opening file");
+            return 1;
+        }
+        fprintf(file, "%.8f\n", time_spent);
+        fclose(file);
     }
     else if (strncmp(GoosePublisher_getCryptoAlgo(self), "ascon", 5) == 0){
         max_size = bufPos;
@@ -651,6 +694,15 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
         time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
         
         printf("ASCON Time measured: %.8f milliseconds.\n", time_spent);
+
+        // Save the result to the file
+        FILE *file = fopen(self->filename, "a"); // Open in append mode
+        if (file == NULL) {
+            perror("Error opening file");
+            return 1;
+        }
+        fprintf(file, "%.8f\n", time_spent);
+        fclose(file);
     }
     
     self->extensionLength = bufPos - pdu_bufPos;
