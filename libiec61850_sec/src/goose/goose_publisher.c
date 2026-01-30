@@ -33,6 +33,7 @@
 #include <time.h>
 #include <blake2.h>
 #include "api.h"  // Include the correct API header for Ascon-MAC
+#include "ascon_wrapper.h"
 
 #ifndef DEBUG_GOOSE_PUBLISHER
 #define DEBUG_GOOSE_PUBLISHER 0
@@ -454,6 +455,221 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
     struct timespec start, end;
     clock_gettime(CLOCK_MONOTONIC, &start); // Start time
 
+    /* Do the MAC first*/
+
+    printf("BUFFER is: \n");
+    for(int i = 16; i < bufPos + self->payloadStart; i++){
+        printf("%.2x", self->buffer[i]);
+    }
+    printf("\n");
+
+    // printf("Crypto Algo %s\n", GoosePublisher_getCryptoAlgo(self));
+    unsigned char *hash;
+    uint8_t *macOctetString;
+    uint32_t mac_bytes_size;
+    if (strncmp(GoosePublisher_getCryptoAlgo(self), "hmac", 4) == 0){
+
+        int max_size = bufPos;
+        unsigned char * message = (unsigned char *) buffer;
+        if (sodium_init() == -1) {
+            return 1;
+        }
+
+        // printf("Message is: \n");
+        // for(int i = 0; i < max_size; i++){
+        //     printf("%.2x", message[i]);
+        // }
+        // printf(" for size %d \n", max_size);
+
+        // unsigned char hash[crypto_auth_hmacsha256_BYTES];
+        hash = (unsigned char *)malloc(crypto_auth_hmacsha256_BYTES);
+
+        // TODO: key should be passed as parameter from the C file that is using this lib
+        unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
+
+        crypto_auth_hmacsha256(hash, message, max_size, key);
+
+        macOctetString = (uint8_t *)malloc(crypto_auth_hmacsha256_BYTES);
+        memmove(macOctetString, hash, crypto_auth_hmacsha256_BYTES);
+
+        // printf("Hash is: ");
+        // for(unsigned int i = 0; i < crypto_auth_hmacsha256_BYTES; i++){
+        //     printf("%.2x", hash[i]);
+        // }
+        // printf("\n");
+
+        mac_bytes_size = crypto_auth_hmacsha256_BYTES;
+
+        clock_gettime(CLOCK_MONOTONIC, &end); // End time
+        // Calculate time difference in milliseconds
+        double time_spent = (end.tv_sec - start.tv_sec) * 1000.0; // Seconds to milliseconds
+        time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
+        
+        printf("HMAC Time measured: %.8f milliseconds.\n", time_spent);
+
+        // Save the result to the file
+        FILE *file = fopen(self->filename, "a"); // Open in append mode
+        if (file == NULL) {
+            perror("Error opening file");
+            return 1;
+        }
+        fprintf(file, "%.8f\n", time_spent);
+        fclose(file);
+
+    }
+    else if (strncmp(GoosePublisher_getCryptoAlgo(self), "blake2b", 7) == 0){
+        int max_size = bufPos;
+        unsigned char * message = (unsigned char *) buffer;
+        if (sodium_init() == -1) {
+            return 1;
+        }
+
+        // printf("Message is: \n");
+        // for(int i = 0; i < max_size; i++){
+        //     printf("%.2x", message[i]);
+        // }
+        // printf(" for size %d \n", max_size);
+
+        // unsigned char hash[crypto_generichash_BYTES];
+        hash = (unsigned char *)malloc(crypto_generichash_BYTES);
+
+        // TODO: key should be passed as parameter from the C file that is using this lib
+        unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
+
+        crypto_generichash(
+            hash, crypto_generichash_BYTES,
+            (const unsigned char *)message, max_size,
+            key, sizeof(key)
+        );
+
+        // uint8_t macOctetString[crypto_generichash_BYTES];
+        macOctetString = (uint8_t *)malloc(crypto_generichash_BYTES);
+        memmove(macOctetString, hash, crypto_generichash_BYTES);
+
+        // printf("Hash is: ");
+        // for(unsigned int i = 0; i < crypto_generichash_BYTES; i++){
+        //     printf("%.2x", hash[i]);
+        // }
+        // printf("\n");
+
+        mac_bytes_size = crypto_generichash_BYTES;
+
+        clock_gettime(CLOCK_MONOTONIC, &end); // End time
+        // Calculate time difference in milliseconds
+        double time_spent = (end.tv_sec - start.tv_sec) * 1000.0; // Seconds to milliseconds
+        time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
+        
+        printf("BLAKE2b Time measured: %.8f milliseconds.\n", time_spent);
+
+        // Save the result to the file
+        FILE *file = fopen(self->filename, "a"); // Open in append mode
+        if (file == NULL) {
+            perror("Error opening file");
+            return 1;
+        }
+        fprintf(file, "%.8f\n", time_spent);
+        fclose(file);
+    }
+    else if (strncmp(GoosePublisher_getCryptoAlgo(self), "blake2s", 7) == 0){
+        int max_size = bufPos;
+        unsigned char * message = (unsigned char *) buffer;
+        if (sodium_init() == -1) {
+            return 1;
+        }
+
+        // printf("Message is: \n");
+        // for(int i = 0; i < max_size; i++){
+        //     printf("%.2x", message[i]);
+        // }
+        // printf(" for size %d \n", max_size);
+
+        // unsigned char hash[BLAKE2S_OUTBYTES];
+        hash = (unsigned char *)malloc(BLAKE2S_OUTBYTES);
+
+        // TODO: key should be passed as parameter from the C file that is using this lib
+        unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
+
+        blake2s(hash, BLAKE2S_OUTBYTES, message, max_size, key, BLAKE2S_KEYBYTES);
+
+        // uint8_t macOctetString[BLAKE2S_OUTBYTES];
+        macOctetString = (uint8_t *)malloc(BLAKE2S_OUTBYTES);
+        memmove(macOctetString, hash, BLAKE2S_OUTBYTES);
+
+        // printf("Hash is: ");
+        // for(unsigned int i = 0; i < BLAKE2S_OUTBYTES; i++){
+        //     printf("%.2x", hash[i]);
+        // }
+        // printf("\n");
+
+        mac_bytes_size = BLAKE2S_OUTBYTES;
+
+        clock_gettime(CLOCK_MONOTONIC, &end); // End time
+        // Calculate time difference in milliseconds
+        double time_spent = (end.tv_sec - start.tv_sec) * 1000.0; // Seconds to milliseconds
+        time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
+        
+        printf("BLAKE2s Time measured: %.8f milliseconds.\n", time_spent);
+
+        // Save the result to the file
+        FILE *file = fopen(self->filename, "a"); // Open in append mode
+        if (file == NULL) {
+            perror("Error opening file");
+            return 1;
+        }
+        fprintf(file, "%.8f\n", time_spent);
+        fclose(file);
+    }
+    else if (strncmp(GoosePublisher_getCryptoAlgo(self), "ascon", 5) == 0){
+        int max_size = bufPos;
+        unsigned char * message = (unsigned char *) buffer;
+        // if (sodium_init() == -1) {
+        //     return 1;
+        // }
+
+        // printf("Message is: \n");
+        // for(int i = 0; i < max_size; i++){
+        //     printf("%.2x", message[i]);
+        // }
+        // printf(" for size %d \n", max_size);
+
+        // unsigned char hash[CRYPTO_BYTES];
+        hash = (unsigned char *)malloc(CRYPTO_BYTES);
+
+        // TODO: key should be passed as parameter from the C file that is using this lib
+        unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
+
+        ascon_auth(message, max_size, key, hash);
+        
+        // uint8_t macOctetString[CRYPTO_BYTES];
+        macOctetString = (uint8_t *)malloc(CRYPTO_BYTES);
+        memmove(macOctetString, hash, CRYPTO_BYTES);
+
+        // printf("Hash is: ");
+        // for(unsigned int i = 0; i < CRYPTO_BYTES; i++){
+        //     printf("%.2x", hash[i]);
+        // }
+        // printf("\n");
+
+        mac_bytes_size = CRYPTO_BYTES;
+
+        clock_gettime(CLOCK_MONOTONIC, &end); // End time
+        // Calculate time difference in milliseconds
+        double time_spent = (end.tv_sec - start.tv_sec) * 1000.0; // Seconds to milliseconds
+        time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
+        
+        printf("ASCON Time measured: %.8f milliseconds.\n", time_spent);
+
+        // Save the result to the file
+        FILE *file = fopen(self->filename, "a"); // Open in append mode
+        if (file == NULL) {
+            perror("Error opening file");
+            return 1;
+        }
+        fprintf(file, "%.8f\n", time_spent);
+        fclose(file);
+    }
+    
+
     // Have the length up to this point to then calculate the "Extension" one
     int32_t pdu_bufPos = bufPos;
 
@@ -479,26 +695,34 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
     uint8_t version = 1;
     bufPos = BerEncoder_encodeUInt32WithTL(0x8b, version, buffer, bufPos);
 
-    // TODO: Not sure about the following two, leaving them like this for now.
-    /* Encode Time of Current Key*/
-    int max_size = 4;
-    unsigned char * timeCurrentKey = (unsigned char *) "1111";
-    uint8_t timeCurrentKeyOctetString[max_size];
-    memmove(timeCurrentKeyOctetString, timeCurrentKey, max_size);
-    bufPos = BerEncoder_encodeOctetString(0x8c, timeCurrentKeyOctetString, max_size, buffer, bufPos);
+    // TODO: unsigned integer value
+    /* Encode Time of Current Key (sec)*/
+    // int max_size = 4;
+    // unsigned char * timeCurrentKey = (unsigned char *) "1111";
+    // uint8_t timeCurrentKeyOctetString[max_size];
+    // memmove(timeCurrentKeyOctetString, timeCurrentKey, max_size);
+    // bufPos = BerEncoder_encodeOctetString(0x8c, timeCurrentKeyOctetString, max_size, buffer, bufPos);
 
-    /* Encode Time of Next Key*/
-    // TODO: should it be 1 or 2 bytes? The 2 papers mention both. need the standard
-    max_size = 1;
-    unsigned char * timeNextKey = (unsigned char *) "1";
-    uint8_t timeNextKeyOctetString[max_size];
-    memmove(timeNextKeyOctetString, timeNextKey, max_size);
-    bufPos = BerEncoder_encodeOctetString(0x8d, timeNextKeyOctetString, max_size, buffer, bufPos);
+    time_t seconds_since_epoch = time(NULL);
+    unsigned long timeCurrentKey = (unsigned long)seconds_since_epoch;
+    bufPos = BerEncoder_encodeUInt32WithTL(0x8c, timeCurrentKey, buffer, bufPos);
 
-    /* Encode Initialization Vector (if applicable)*/
+
+    /* Encode Time of Next Key (sec)*/
+    // TODO: signed integer value. 1 or 2 bytes? The 2 papers mention both. need the standard
+    // max_size = 1;
+    // unsigned char * timeNextKey = (unsigned char *) "0";
+    // uint8_t timeNextKeyOctetString[max_size];
+    // memmove(timeNextKeyOctetString, timeNextKey, max_size);
+    // bufPos = BerEncoder_encodeOctetString(0x8d, timeNextKeyOctetString, max_size, buffer, bufPos);
+
+    int timeNextKey = 0;
+    bufPos = BerEncoder_encodeUInt32WithTL(0x8d, timeNextKey, buffer, bufPos);
+
+    /* Encode Initialization Vector (if applicable - 16 octets)*/
 
     /* Encode Key ID*/
-    max_size = 4;
+    int max_size = 4;
     unsigned char * keyID = (unsigned char *) "AAAA";
     uint8_t keyIDOctetString[max_size];
     memmove(keyIDOctetString, keyID, max_size);
@@ -508,202 +732,7 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
     
     /* Encode MAC */
 
-    // printf("Crypto Algo %s\n", GoosePublisher_getCryptoAlgo(self));
-
-    if (strncmp(GoosePublisher_getCryptoAlgo(self), "hmac", 4) == 0){
-
-        max_size = bufPos;
-        unsigned char * message = (unsigned char *) buffer;
-        if (sodium_init() == -1) {
-            return 1;
-        }
-
-        // printf("Message is: \n");
-        // for(int i = 0; i < max_size; i++){
-        //     printf("%.2x", message[i]);
-        // }
-        // printf(" for size %d \n", max_size);
-
-        unsigned char hash[crypto_auth_hmacsha256_BYTES];
-
-        // TODO: key should be passed as parameter from the C file that is using this lib
-        unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
-
-        crypto_auth_hmacsha256(hash, message, max_size, key);
-
-        uint8_t macOctetString[crypto_auth_hmacsha256_BYTES];
-        memmove(macOctetString, hash, crypto_auth_hmacsha256_BYTES);
-
-        // printf("Hash is: ");
-        // for(unsigned int i = 0; i < crypto_auth_hmacsha256_BYTES; i++){
-        //     printf("%.2x", hash[i]);
-        // }
-        // printf("\n");
-
-        bufPos = BerEncoder_encodeOctetString(0x8f, macOctetString, crypto_auth_hmacsha256_BYTES, buffer, bufPos); 
-
-        clock_gettime(CLOCK_MONOTONIC, &end); // End time
-        // Calculate time difference in milliseconds
-        double time_spent = (end.tv_sec - start.tv_sec) * 1000.0; // Seconds to milliseconds
-        time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
-        
-        printf("HMAC Time measured: %.8f milliseconds.\n", time_spent);
-
-        // Save the result to the file
-        FILE *file = fopen(self->filename, "a"); // Open in append mode
-        if (file == NULL) {
-            perror("Error opening file");
-            return 1;
-        }
-        fprintf(file, "%.8f\n", time_spent);
-        fclose(file);
-
-    }
-    else if (strncmp(GoosePublisher_getCryptoAlgo(self), "blake2b", 7) == 0){
-        max_size = bufPos;
-        unsigned char * message = (unsigned char *) buffer;
-        if (sodium_init() == -1) {
-            return 1;
-        }
-
-        // printf("Message is: \n");
-        // for(int i = 0; i < max_size; i++){
-        //     printf("%.2x", message[i]);
-        // }
-        // printf(" for size %d \n", max_size);
-
-        unsigned char hash[crypto_generichash_BYTES];
-
-        // TODO: key should be passed as parameter from the C file that is using this lib
-        unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
-
-        crypto_generichash(
-            hash, crypto_generichash_BYTES,
-            (const unsigned char *)message, max_size,
-            key, sizeof(key)
-        );
-
-        uint8_t macOctetString[crypto_generichash_BYTES];
-        memmove(macOctetString, hash, crypto_generichash_BYTES);
-
-        // printf("Hash is: ");
-        // for(unsigned int i = 0; i < crypto_generichash_BYTES; i++){
-        //     printf("%.2x", hash[i]);
-        // }
-        // printf("\n");
-
-        bufPos = BerEncoder_encodeOctetString(0x8f, macOctetString, crypto_generichash_BYTES, buffer, bufPos); 
-
-        clock_gettime(CLOCK_MONOTONIC, &end); // End time
-        // Calculate time difference in milliseconds
-        double time_spent = (end.tv_sec - start.tv_sec) * 1000.0; // Seconds to milliseconds
-        time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
-        
-        printf("BLAKE2b Time measured: %.8f milliseconds.\n", time_spent);
-
-        // Save the result to the file
-        FILE *file = fopen(self->filename, "a"); // Open in append mode
-        if (file == NULL) {
-            perror("Error opening file");
-            return 1;
-        }
-        fprintf(file, "%.8f\n", time_spent);
-        fclose(file);
-    }
-    else if (strncmp(GoosePublisher_getCryptoAlgo(self), "blake2s", 7) == 0){
-        max_size = bufPos;
-        unsigned char * message = (unsigned char *) buffer;
-        if (sodium_init() == -1) {
-            return 1;
-        }
-
-        // printf("Message is: \n");
-        // for(int i = 0; i < max_size; i++){
-        //     printf("%.2x", message[i]);
-        // }
-        // printf(" for size %d \n", max_size);
-
-        unsigned char hash[BLAKE2S_OUTBYTES];
-
-        // TODO: key should be passed as parameter from the C file that is using this lib
-        unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
-
-        blake2s(hash, BLAKE2S_OUTBYTES, message, max_size, key, BLAKE2S_KEYBYTES);
-
-        uint8_t macOctetString[BLAKE2S_OUTBYTES];
-        memmove(macOctetString, hash, BLAKE2S_OUTBYTES);
-
-        // printf("Hash is: ");
-        // for(unsigned int i = 0; i < BLAKE2S_OUTBYTES; i++){
-        //     printf("%.2x", hash[i]);
-        // }
-        // printf("\n");
-
-        bufPos = BerEncoder_encodeOctetString(0x8f, macOctetString, BLAKE2S_OUTBYTES, buffer, bufPos); 
-
-        clock_gettime(CLOCK_MONOTONIC, &end); // End time
-        // Calculate time difference in milliseconds
-        double time_spent = (end.tv_sec - start.tv_sec) * 1000.0; // Seconds to milliseconds
-        time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
-        
-        printf("BLAKE2s Time measured: %.8f milliseconds.\n", time_spent);
-
-        // Save the result to the file
-        FILE *file = fopen(self->filename, "a"); // Open in append mode
-        if (file == NULL) {
-            perror("Error opening file");
-            return 1;
-        }
-        fprintf(file, "%.8f\n", time_spent);
-        fclose(file);
-    }
-    else if (strncmp(GoosePublisher_getCryptoAlgo(self), "ascon", 5) == 0){
-        max_size = bufPos;
-        unsigned char * message = (unsigned char *) buffer;
-        if (sodium_init() == -1) {
-            return 1;
-        }
-
-        // printf("Message is: \n");
-        // for(int i = 0; i < max_size; i++){
-        //     printf("%.2x", message[i]);
-        // }
-        // printf(" for size %d \n", max_size);
-
-        unsigned char hash[CRYPTO_BYTES];
-
-        // TODO: key should be passed as parameter from the C file that is using this lib
-        unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
-
-        crypto_auth(hash, message, max_size, key);
-
-        uint8_t macOctetString[CRYPTO_BYTES];
-        memmove(macOctetString, hash, CRYPTO_BYTES);
-
-        // printf("Hash is: ");
-        // for(unsigned int i = 0; i < CRYPTO_BYTES; i++){
-        //     printf("%.2x", hash[i]);
-        // }
-        // printf("\n");
-
-        bufPos = BerEncoder_encodeOctetString(0x8f, macOctetString, CRYPTO_BYTES, buffer, bufPos); 
-
-        clock_gettime(CLOCK_MONOTONIC, &end); // End time
-        // Calculate time difference in milliseconds
-        double time_spent = (end.tv_sec - start.tv_sec) * 1000.0; // Seconds to milliseconds
-        time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
-        
-        printf("ASCON Time measured: %.8f milliseconds.\n", time_spent);
-
-        // Save the result to the file
-        FILE *file = fopen(self->filename, "a"); // Open in append mode
-        if (file == NULL) {
-            perror("Error opening file");
-            return 1;
-        }
-        fprintf(file, "%.8f\n", time_spent);
-        fclose(file);
-    }
+    bufPos = BerEncoder_encodeOctetString(0x8f, macOctetString, mac_bytes_size, buffer, bufPos); 
     
     self->extensionLength = bufPos - pdu_bufPos;
 

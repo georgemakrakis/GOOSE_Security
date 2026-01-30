@@ -1,5 +1,11 @@
 LIBIEC_HOME=.
 
+
+BLAKE2s_FILE = blake2s-ref.c
+ASCON_MAC_PATH = /home/mininet/ascon-c/crypto_auth/asconmacv13/ref/
+ASCON_TESTS = /home/mininet/ascon-c/tests
+ASCON_WRAPPER = ascon_wrapper.c
+
 include make/target_system.mk
 
 LIB_SOURCE_DIRS = src/mms/iso_acse
@@ -86,6 +92,10 @@ CFLAGS += -D'MBEDTLS_CONFIG_FILE="mbedtls_config.h"'
 CFLAGS += -D'CONFIG_MMS_SUPPORT_TLS=1'
 endif
 
+LIB_SOURCE_DIRS += $(ASCON_MAC_PATH)
+LIB_INCLUDE_DIRS += $(ASCON_MAC_PATH)
+LIB_INCLUDE_DIRS += $(ASCON_TESTS)
+
 LIB_INCLUDES = $(addprefix -I,$(LIB_INCLUDE_DIRS))
 
 ifndef INSTALL_PREFIX
@@ -121,16 +131,19 @@ LIB_API_HEADER_FILES += src/sampled_values/sv_subscriber.h
 LIB_API_HEADER_FILES += src/sampled_values/sv_publisher.h
 LIB_API_HEADER_FILES += src/logging/logging_api.h
 
-
-BLAKE2s_FILE = blake2s-ref.c
-ASCON_MAC_PATH = /home/mininet/ascon-c/crypto_auth/asconmacv13/ref/
-ASCON_MAC_FILES =  /home/mininet/ascon-c/crypto_auth/asconmacv13/ref/*.c
-
 get_sources_from_directory  = $(wildcard $1/*.c)
 get_sources = $(foreach dir, $1, $(call get_sources_from_directory,$(dir)))
 src_to = $(addprefix $(LIB_OBJS_DIR)/,$(subst .c,$1,$2))
 
-LIB_SOURCES = $(call get_sources,$(LIB_SOURCE_DIRS))
+# get_ascon_sources = $(wildcard $(ASCON_MAC_PATH)/*.c) $(wildcard $(ASCON_TESTS)/*.c)
+get_ascon_sources = $(wildcard $(ASCON_MAC_PATH)/*.c)
+
+LIB_SOURCES = $(call get_sources,$(LIB_SOURCE_DIRS)) $(call get_ascon_sources)
+
+LIB_INCLUDES += -I$(ASCON_MAC_PATH) -I$(ASCON_TESTS)
+
+# Create build directory if it doesn't exist
+$(shell mkdir -p $(LIB_OBJS_DIR))
 
 LIB_OBJS = $(call src_to,.o,$(LIB_SOURCES))
 
@@ -182,7 +195,7 @@ $(LIB_NAME):	$(LIB_OBJS)
 	
 $(DYN_LIB_NAME):	$(LIB_OBJS) $(BLAKE2s_FILE)
 #	$(CC) $(LDFLAGS) $(DYNLIB_LDFLAGS) -shared -o $(DYN_LIB_NAME) $(LIB_OBJS) $(LDLIBS)
-	$(CC) $(LDFLAGS) $(DYNLIB_LDFLAGS) -shared -o $(DYN_LIB_NAME) $(LIB_OBJS) $(LDLIBS) -lsodium -I $(ASCON_MAC_PATH) $(ASCON_MAC_FILES) .
+	$(CC) $(LDFLAGS) $(DYNLIB_LDFLAGS) -shared -o $(DYN_LIB_NAME) $(LIB_OBJS) $(LDLIBS) -lsodium -I.
 
 $(LIB_OBJS_DIR)/%.o: %.c config
 	@echo compiling $(notdir $<)
