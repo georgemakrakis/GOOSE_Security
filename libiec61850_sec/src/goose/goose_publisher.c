@@ -469,17 +469,33 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
     uint32_t mac_bytes_size;
     if (strncmp(GoosePublisher_getCryptoAlgo(self), "hmac", 4) == 0){
 
-        int max_size = bufPos;
-        unsigned char * message = (unsigned char *) buffer;
+        // Set length + extension (including MAC) for calculation of MAC
+        self->payloadLength = bufPos + 54 + 2; // 54 is the extension length + 2 of the SEQ Len
+
+        int lengthIndex = self->lengthField;
+
+        size_t gooseLength = self->payloadLength + 8;
+
+        self->buffer[lengthIndex] = gooseLength / 256;
+        self->buffer[lengthIndex + 1] = gooseLength & 0xff;
+
+        // Set reservred 1 in extension (including MAC) in calculation of MAC
+        self->buffer[lengthIndex + 2] = 0x00;
+        self->buffer[lengthIndex + 3] = 54 + 2; // 54 is the extension length + 2 of the SEQ Len
+
+        // int max_size = bufPos;
+        unsigned char *message = self->buffer + 16;
+        int dataLength = bufPos + self->payloadStart - 16;
+
         if (sodium_init() == -1) {
             return 1;
         }
 
-        // printf("Message is: \n");
-        // for(int i = 0; i < max_size; i++){
-        //     printf("%.2x", message[i]);
-        // }
-        // printf(" for size %d \n", max_size);
+        printf("Message is: \n");
+        for(int i = 0; i < dataLength; i++){
+            printf("%.2x", message[i]);
+        }
+        printf(" for size %d \n", dataLength);
 
         // unsigned char hash[crypto_auth_hmacsha256_BYTES];
         hash = (unsigned char *)malloc(crypto_auth_hmacsha256_BYTES);
@@ -487,16 +503,16 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
         // TODO: key should be passed as parameter from the C file that is using this lib
         unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
 
-        crypto_auth_hmacsha256(hash, message, max_size, key);
+        crypto_auth_hmacsha256(hash, message, dataLength, key);
 
         macOctetString = (uint8_t *)malloc(crypto_auth_hmacsha256_BYTES);
         memmove(macOctetString, hash, crypto_auth_hmacsha256_BYTES);
 
-        // printf("Hash is: ");
-        // for(unsigned int i = 0; i < crypto_auth_hmacsha256_BYTES; i++){
-        //     printf("%.2x", hash[i]);
-        // }
-        // printf("\n");
+        printf("Hash is: ");
+        for(unsigned int i = 0; i < crypto_auth_hmacsha256_BYTES; i++){
+            printf("%.2x", hash[i]);
+        }
+        printf("\n");
 
         mac_bytes_size = crypto_auth_hmacsha256_BYTES;
 
@@ -518,8 +534,26 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
 
     }
     else if (strncmp(GoosePublisher_getCryptoAlgo(self), "blake2b", 7) == 0){
-        int max_size = bufPos;
-        unsigned char * message = (unsigned char *) buffer;
+        // int max_size = bufPos;
+
+        // Set length + extension (including MAC) for calculation of MAC
+        self->payloadLength = bufPos + 54 + 2; // 54 is the extension length + 2 of the SEQ Len
+
+        int lengthIndex = self->lengthField;
+
+        size_t gooseLength = self->payloadLength + 8;
+
+        self->buffer[lengthIndex] = gooseLength / 256;
+        self->buffer[lengthIndex + 1] = gooseLength & 0xff;
+
+        // Set reservred 1 in extension (including MAC) in calculation of MAC
+        self->buffer[lengthIndex + 2] = 0x00;
+        self->buffer[lengthIndex + 3] = 54 + 2; // 54 is the extension length + 2 of the SEQ Len
+
+        // int max_size = bufPos;
+        unsigned char *message = self->buffer + 16;
+        int dataLength = bufPos + self->payloadStart - 16;
+
         if (sodium_init() == -1) {
             return 1;
         }
@@ -538,7 +572,7 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
 
         crypto_generichash(
             hash, crypto_generichash_BYTES,
-            (const unsigned char *)message, max_size,
+            (const unsigned char *)message, dataLength,
             key, sizeof(key)
         );
 
@@ -571,8 +605,26 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
         fclose(file);
     }
     else if (strncmp(GoosePublisher_getCryptoAlgo(self), "blake2s", 7) == 0){
-        int max_size = bufPos;
-        unsigned char * message = (unsigned char *) buffer;
+        // int max_size = bufPos;
+        
+        // Set length + extension (including MAC) for calculation of MAC
+        self->payloadLength = bufPos + 54 + 2; // 54 is the extension length + 2 of the SEQ Len
+
+        int lengthIndex = self->lengthField;
+
+        size_t gooseLength = self->payloadLength + 8;
+
+        self->buffer[lengthIndex] = gooseLength / 256;
+        self->buffer[lengthIndex + 1] = gooseLength & 0xff;
+
+        // Set reservred 1 in extension (including MAC) in calculation of MAC
+        self->buffer[lengthIndex + 2] = 0x00;
+        self->buffer[lengthIndex + 3] = 54 + 2; // 54 is the extension length + 2 of the SEQ Len
+
+        // int max_size = bufPos;
+        unsigned char *message = self->buffer + 16;
+        int dataLength = bufPos + self->payloadStart - 16;
+
         if (sodium_init() == -1) {
             return 1;
         }
@@ -589,7 +641,7 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
         // TODO: key should be passed as parameter from the C file that is using this lib
         unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
 
-        blake2s(hash, BLAKE2S_OUTBYTES, message, max_size, key, BLAKE2S_KEYBYTES);
+        blake2s(hash, BLAKE2S_OUTBYTES, message, dataLength, key, BLAKE2S_KEYBYTES);
 
         // uint8_t macOctetString[BLAKE2S_OUTBYTES];
         macOctetString = (uint8_t *)malloc(BLAKE2S_OUTBYTES);
@@ -620,17 +672,31 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
         fclose(file);
     }
     else if (strncmp(GoosePublisher_getCryptoAlgo(self), "ascon", 5) == 0){
-        int max_size = bufPos;
-        unsigned char * message = (unsigned char *) buffer;
-        // if (sodium_init() == -1) {
-        //     return 1;
-        // }
+        // int max_size = bufPos;
 
-        // printf("Message is: \n");
-        // for(int i = 0; i < max_size; i++){
-        //     printf("%.2x", message[i]);
-        // }
-        // printf(" for size %d \n", max_size);
+        // Set length + extension (including MAC) for calculation of MAC
+        self->payloadLength = bufPos + 38 + 2; // 38 is the extension length + 2 of the SEQ Len
+
+        int lengthIndex = self->lengthField;
+
+        size_t gooseLength = self->payloadLength + 8;
+
+        self->buffer[lengthIndex] = gooseLength / 256;
+        self->buffer[lengthIndex + 1] = gooseLength & 0xff;
+
+        // Set reservred 1 in extension (including MAC) in calculation of MAC
+        self->buffer[lengthIndex + 2] = 0x00;
+        self->buffer[lengthIndex + 3] = 38 + 2; // 54 is the extension length + 2 of the SEQ Len
+
+        // int max_size = bufPos;
+        unsigned char *message = self->buffer + 16;
+        int dataLength = bufPos + self->payloadStart - 16;
+
+        printf("Message is: \n");
+        for(int i = 0; i < dataLength; i++){
+            printf("%.2x", message[i]);
+        }
+        printf(" for size %d \n", dataLength);
 
         // unsigned char hash[CRYPTO_BYTES];
         hash = (unsigned char *)malloc(CRYPTO_BYTES);
@@ -638,17 +704,17 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
         // TODO: key should be passed as parameter from the C file that is using this lib
         unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
 
-        ascon_auth(message, max_size, key, hash);
+        ascon_auth(message, dataLength, key, hash);
         
         // uint8_t macOctetString[CRYPTO_BYTES];
         macOctetString = (uint8_t *)malloc(CRYPTO_BYTES);
         memmove(macOctetString, hash, CRYPTO_BYTES);
 
-        // printf("Hash is: ");
-        // for(unsigned int i = 0; i < CRYPTO_BYTES; i++){
-        //     printf("%.2x", hash[i]);
-        // }
-        // printf("\n");
+        printf("Hash is: ");
+        for(unsigned int i = 0; i < CRYPTO_BYTES; i++){
+            printf("%.2x", hash[i]);
+        }
+        printf("\n");
 
         mac_bytes_size = CRYPTO_BYTES;
 
@@ -681,7 +747,6 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
         len = 22 + 16; // 22 is the header of extension (TagLen (2) + for each V) and 16 the MAC size of ascon
     }
     else {
-        len = 54;
         len = 22 + 32; // 22 is the header of extension (TagLen (2) + for each V) and 32 the MAC size 
     }
     bufPos = BerEncoder_encodeTL(0x30, len, buffer, bufPos);
@@ -756,7 +821,7 @@ GoosePublisher_publish(GoosePublisher self, LinkedList dataSet)
 
     self->payloadLength = createGoosePayload(self, dataSet, buffer, maxPayloadSize);
 
-    // printf("Extension Len: %d", self->extensionLength);
+    printf("Extension Len: %d\n", self->extensionLength);
 
     if (self->payloadLength == -1)
         return -1;
@@ -766,24 +831,26 @@ GoosePublisher_publish(GoosePublisher self, LinkedList dataSet)
     if (self->sqNum == 0)
         self->sqNum = 1;
 
-    int lengthIndex = self->lengthField;
+    // int lengthIndex = self->lengthField;
 
-    size_t gooseLength = self->payloadLength + 8;
+    // size_t gooseLength = self->payloadLength + 8;
 
-    self->buffer[lengthIndex] = gooseLength / 256;
-    self->buffer[lengthIndex + 1] = gooseLength & 0xff;
+    // self->buffer[lengthIndex] = gooseLength / 256;
+    // self->buffer[lengthIndex + 1] = gooseLength & 0xff;
 
-    // The "Reserved 1" field comes after the Length, 
-    // therefore we apply the "Extension" length there.
+    // // The "Reserved 1" field comes after the Length, 
+    // // therefore we apply the "Extension" length there.
 
-    self->buffer[lengthIndex + 2] = 0x00;
-    self->buffer[lengthIndex + 3] = self->extensionLength;
+    // self->buffer[lengthIndex + 2] = 0x00;
+    // self->buffer[lengthIndex + 3] = self->extensionLength;
 
     // TODO: The "Reserved 2" field comes after the "Reserved 1", 
     // therefore we apply the "CRC" there.
 
     if (DEBUG_GOOSE_PUBLISHER)
         printf("GOOSE_PUBLISHER: send GOOSE message\n");
+
+    
 
     Ethernet_sendPacket(self->ethernetSocket, self->buffer, self->payloadStart + self->payloadLength);
 

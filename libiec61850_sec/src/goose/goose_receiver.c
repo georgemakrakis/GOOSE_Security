@@ -41,6 +41,7 @@
 #include <time.h>
 #include <blake2.h>
 #include "api.h"  // Include the correct API header for Ascon-MAC
+#include "ascon_wrapper.h"
 
 #ifndef DEBUG_GOOSE_SUBSCRIBER
 #define DEBUG_GOOSE_SUBSCRIBER 0
@@ -771,36 +772,36 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                 unsigned char extension[elementLength];
                 memcpy(extension, buffer + bufPosExt, elementLength);
                 
-                // printf("Extension is: \n");
-                // for(int i = 0; i < elementLength; i++){
-                //     printf("%.2x", extension[i]);
-                // }
-                // printf("\n");
+                printf("Extension is: \n");
+                for(int i = 0; i < elementLength; i++){
+                    printf("%.2x", extension[i]);
+                }
+                printf("\n");
 
                 
 
                 if (strncmp(GooseReceiver_getCryptoAlgo(self), "hmac", 4) == 0){
-                    int max_size = fullEnd - (crypto_auth_hmacsha256_BYTES) +1; //
+                    // int max_size = fullEnd - (crypto_auth_hmacsha256_BYTES) +1; //
                     
                     if (sodium_init() == -1) {
                         return 1;
                     }
 
-                    unsigned char message [max_size];
-                    memmove(message, buffer, max_size);
+                    unsigned char *message = self->buffer + 12;
+                    int dataLength = bufPos + (apduLength - extensionLength) + 7;
 
                     // printf("Message is: \n");
-                    // for(int i = 0; i < max_size; i++){
+                    // for(int i = 0; i < dataLength; i++){
                     //     printf("%.2x", message[i]);
                     // }
-                    // printf(" for size %d \n", max_size);
+                    // printf(" for size %d \n", dataLength);
 
                     unsigned char hash[crypto_auth_hmacsha256_BYTES];
 
                     // TODO: key should be passed as parameter from the C file that is using this lib
                     unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
 
-                    crypto_auth_hmacsha256(hash, message, max_size, key);
+                    crypto_auth_hmacsha256(hash, message, dataLength, key);
 
                     // printf("Hash is: \n");
                     // for(unsigned int i = 0; i < crypto_auth_hmacsha256_BYTES; i++){
@@ -834,14 +835,14 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
             
                 }
                 else if (strncmp(GooseReceiver_getCryptoAlgo(self), "blake2b", 7) == 0){
-                    int max_size = fullEnd - (crypto_generichash_BYTES) +1;
+                    // int max_size = fullEnd - (crypto_generichash_BYTES) +1;
                     
                     if (sodium_init() == -1) {
                         return 1;
                     }
 
-                    unsigned char message [max_size];
-                    memmove(message, buffer, max_size);
+                    unsigned char *message = self->buffer + 12;
+                    int dataLength = bufPos + (apduLength - extensionLength) + 7;
 
                     // printf("Message is: \n");
                     // for(int i = 0; i < max_size; i++){
@@ -856,7 +857,7 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
 
                     crypto_generichash(
                         hash, crypto_generichash_BYTES,
-                        (const unsigned char *)message, max_size,
+                        (const unsigned char *)message, dataLength,
                         key, sizeof(key)
                     );
 
@@ -892,14 +893,14 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                     
                 }
                 else if (strncmp(GooseReceiver_getCryptoAlgo(self), "blake2s", 7) == 0){
-                    int max_size = fullEnd - (BLAKE2S_OUTBYTES) +1;
+                    // int max_size = fullEnd - (BLAKE2S_OUTBYTES) +1;
                     
                     if (sodium_init() == -1) {
                         return 1;
                     }
 
-                    unsigned char message [max_size];
-                    memmove(message, buffer, max_size);
+                    unsigned char *message = self->buffer + 12;
+                    int dataLength = bufPos + (apduLength - extensionLength) + 7;
 
                     // printf("Message is: \n");
                     // for(int i = 0; i < max_size; i++){
@@ -912,7 +913,7 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                     // TODO: key should be passed as parameter from the C file that is using this lib
                     unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
 
-                    blake2s(hash, BLAKE2S_OUTBYTES, message, max_size, key, BLAKE2S_KEYBYTES);
+                    blake2s(hash, BLAKE2S_OUTBYTES, message, dataLength, key, BLAKE2S_KEYBYTES);
 
 
                     // printf("Hash is: \n");
@@ -947,33 +948,36 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                     
                 }
                 else if (strncmp(GooseReceiver_getCryptoAlgo(self), "ascon", 5) == 0){
-                    int max_size = fullEnd - (CRYPTO_BYTES) +1;
+                    // int max_size = fullEnd - (CRYPTO_BYTES) +1;
                     
-                    if (sodium_init() == -1) {
-                        return 1;
-                    }
-
-                    unsigned char message [max_size];
-                    memmove(message, buffer, max_size);
-
-                    // printf("ASCON Message is: \n");
-                    // for(int i = 0; i < max_size; i++){
-                    //     printf("%.2x", message[i]);
+                    // if (sodium_init() == -1) {
+                    //     return 1;
                     // }
-                    // printf(" for size %d \n", max_size);
 
-                    unsigned char hash[CRYPTO_BYTES];                    
+                    // unsigned char message [max_size];
+                    // memmove(message, buffer, max_size);
+
+                    unsigned char *message = self->buffer + 12;
+                    int dataLength = bufPos + (apduLength - extensionLength) + 7;
+
+                    printf("ASCON Message is: \n");
+                    for(int i = 0; i < dataLength; i++){
+                        printf("%.2x", message[i]);
+                    }
+                    printf(" for size %d \n", dataLength);
+
+                    unsigned char *hash = (unsigned char *)malloc(CRYPTO_BYTES);
 
                     // TODO: key should be passed as parameter from the C file that is using this lib
                     unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
 
-                    crypto_auth(hash, message, max_size, key);
+                    ascon_auth(message, dataLength, key, hash);
                     
-                    // printf("Hash is: \n");
-                    // for(unsigned int i = 0; i < CRYPTO_BYTES; i++){
-                    //     printf("%.2x", hash[i]);
-                    // }
-                    // printf("\n");
+                    printf("Hash is: \n");
+                    for(unsigned int i = 0; i < CRYPTO_BYTES; i++){
+                        printf("%.2x", hash[i]);
+                    }
+                    printf("\n");
 
                     
                     if (strncmp(extension, hash, CRYPTO_BYTES) != 0){
@@ -1358,8 +1362,16 @@ parseGooseMessage(GooseReceiver self, uint8_t* buffer, int numbytes)
         element = LinkedList_getNext(element);
     }
 
-    if (subscriberFound)
+    if (subscriberFound){
+        
+        printf("BUFFER is: \n");
+        for(int i = 12; i < bufPos + (apduLength - extensionLength); i++){
+            printf("%.2x", buffer[i]);
+        }
+        printf("\n");
+    
         parseGoosePayload(self, buffer + bufPos, apduLength, extensionPos, extensionLength);
+    }
     else {
         if (DEBUG_GOOSE_SUBSCRIBER)
             printf("GOOSE_SUBSCRIBER: GOOSE message ignored due to unknown DST-MAC or APPID value\n");
