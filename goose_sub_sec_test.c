@@ -67,7 +67,7 @@ main(int argc, char** argv)
             GooseReceiver_setCryptoAlgo(receiver, "ascon");
         }
         else{
-            GooseReceiver_setCryptoAlgo(receiver, "hmac");
+            GooseReceiver_setCryptoAlgo(receiver, "none");
         }
 
         GooseReceiver_setLogFile(receiver);

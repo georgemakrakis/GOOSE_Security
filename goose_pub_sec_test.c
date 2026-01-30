@@ -61,7 +61,7 @@ main(int argc, char **argv)
         publisher = GoosePublisher_create(&gooseCommParameters, interface, "ascon");
     }
     else{
-        publisher = GoosePublisher_create(&gooseCommParameters, interface, "hmac");
+        publisher = GoosePublisher_create(&gooseCommParameters, interface, "none");
     }
 
     if (publisher) {

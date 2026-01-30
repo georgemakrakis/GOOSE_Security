@@ -463,7 +463,7 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
     }
     printf("\n");
 
-    // printf("Crypto Algo %s\n", GoosePublisher_getCryptoAlgo(self));
+    printf("Crypto Algo %s\n", GoosePublisher_getCryptoAlgo(self));
     unsigned char *hash;
     uint8_t *macOctetString;
     uint32_t mac_bytes_size;
@@ -736,70 +736,74 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
     }
     
 
-    // Have the length up to this point to then calculate the "Extension" one
-    int32_t pdu_bufPos = bufPos;
+    if (strncmp(GoosePublisher_getCryptoAlgo(self), "none", 4) != 0){
 
-    /* Encode Sequence Len*/
-    // NOTE: I leave them static for now, these need to be calculated as:
-    // (tag, len(next fields))
-    uint8_t len = 0;
-    if (strncmp(GoosePublisher_getCryptoAlgo(self), "ascon", 5) == 0){
-        len = 22 + 16; // 22 is the header of extension (TagLen (2) + for each V) and 16 the MAC size of ascon
+        printf("NOT NONE!!!!!!!!!!!!\n");
+        // Have the length up to this point to then calculate the "Extension" one
+        int32_t pdu_bufPos = bufPos;
+
+        /* Encode Sequence Len*/
+        // NOTE: I leave them static for now, these need to be calculated as:
+        // (tag, len(next fields))
+        uint8_t len = 0;
+        if (strncmp(GoosePublisher_getCryptoAlgo(self), "ascon", 5) == 0){
+            len = 22 + 16; // 22 is the header of extension (TagLen (2) + for each V) and 16 the MAC size of ascon
+        }
+        else {
+            len = 22 + 32; // 22 is the header of extension (TagLen (2) + for each V) and 32 the MAC size 
+        }
+        bufPos = BerEncoder_encodeTL(0x30, len, buffer, bufPos);
+
+        /* Encode Authentication Tag Len*/
+        // NOTE: This should account only the length of the authenication part.
+        len = len - 2;
+        bufPos = BerEncoder_encodeTL(0xa4, len, buffer, bufPos);
+
+        /* Encode Version TLV */
+        uint8_t version = 1;
+        bufPos = BerEncoder_encodeUInt32WithTL(0x8b, version, buffer, bufPos);
+
+        // TODO: unsigned integer value
+        /* Encode Time of Current Key (sec)*/
+        // int max_size = 4;
+        // unsigned char * timeCurrentKey = (unsigned char *) "1111";
+        // uint8_t timeCurrentKeyOctetString[max_size];
+        // memmove(timeCurrentKeyOctetString, timeCurrentKey, max_size);
+        // bufPos = BerEncoder_encodeOctetString(0x8c, timeCurrentKeyOctetString, max_size, buffer, bufPos);
+
+        time_t seconds_since_epoch = time(NULL);
+        unsigned long timeCurrentKey = (unsigned long)seconds_since_epoch;
+        bufPos = BerEncoder_encodeUInt32WithTL(0x8c, timeCurrentKey, buffer, bufPos);
+
+
+        /* Encode Time of Next Key (sec)*/
+        // TODO: signed integer value. 1 or 2 bytes? The 2 papers mention both. need the standard
+        // max_size = 1;
+        // unsigned char * timeNextKey = (unsigned char *) "0";
+        // uint8_t timeNextKeyOctetString[max_size];
+        // memmove(timeNextKeyOctetString, timeNextKey, max_size);
+        // bufPos = BerEncoder_encodeOctetString(0x8d, timeNextKeyOctetString, max_size, buffer, bufPos);
+
+        int timeNextKey = 0;
+        bufPos = BerEncoder_encodeUInt32WithTL(0x8d, timeNextKey, buffer, bufPos);
+
+        /* Encode Initialization Vector (if applicable - 16 octets)*/
+
+        /* Encode Key ID*/
+        int max_size = 4;
+        unsigned char * keyID = (unsigned char *) "AAAA";
+        uint8_t keyIDOctetString[max_size];
+        memmove(keyIDOctetString, keyID, max_size);
+        bufPos = BerEncoder_encodeOctetString(0x8e, keyIDOctetString, max_size, buffer, bufPos);
+        
+        // printf("Buffer pos: %d \n", bufPos);
+        
+        /* Encode MAC */
+
+        bufPos = BerEncoder_encodeOctetString(0x8f, macOctetString, mac_bytes_size, buffer, bufPos); 
+        
+        self->extensionLength = bufPos - pdu_bufPos;
     }
-    else {
-        len = 22 + 32; // 22 is the header of extension (TagLen (2) + for each V) and 32 the MAC size 
-    }
-    bufPos = BerEncoder_encodeTL(0x30, len, buffer, bufPos);
-
-    /* Encode Authentication Tag Len*/
-    // NOTE: This should account only the length of the authenication part.
-    len = len - 2;
-    bufPos = BerEncoder_encodeTL(0xa4, len, buffer, bufPos);
-
-    /* Encode Version TLV */
-    uint8_t version = 1;
-    bufPos = BerEncoder_encodeUInt32WithTL(0x8b, version, buffer, bufPos);
-
-    // TODO: unsigned integer value
-    /* Encode Time of Current Key (sec)*/
-    // int max_size = 4;
-    // unsigned char * timeCurrentKey = (unsigned char *) "1111";
-    // uint8_t timeCurrentKeyOctetString[max_size];
-    // memmove(timeCurrentKeyOctetString, timeCurrentKey, max_size);
-    // bufPos = BerEncoder_encodeOctetString(0x8c, timeCurrentKeyOctetString, max_size, buffer, bufPos);
-
-    time_t seconds_since_epoch = time(NULL);
-    unsigned long timeCurrentKey = (unsigned long)seconds_since_epoch;
-    bufPos = BerEncoder_encodeUInt32WithTL(0x8c, timeCurrentKey, buffer, bufPos);
-
-
-    /* Encode Time of Next Key (sec)*/
-    // TODO: signed integer value. 1 or 2 bytes? The 2 papers mention both. need the standard
-    // max_size = 1;
-    // unsigned char * timeNextKey = (unsigned char *) "0";
-    // uint8_t timeNextKeyOctetString[max_size];
-    // memmove(timeNextKeyOctetString, timeNextKey, max_size);
-    // bufPos = BerEncoder_encodeOctetString(0x8d, timeNextKeyOctetString, max_size, buffer, bufPos);
-
-    int timeNextKey = 0;
-    bufPos = BerEncoder_encodeUInt32WithTL(0x8d, timeNextKey, buffer, bufPos);
-
-    /* Encode Initialization Vector (if applicable - 16 octets)*/
-
-    /* Encode Key ID*/
-    int max_size = 4;
-    unsigned char * keyID = (unsigned char *) "AAAA";
-    uint8_t keyIDOctetString[max_size];
-    memmove(keyIDOctetString, keyID, max_size);
-    bufPos = BerEncoder_encodeOctetString(0x8e, keyIDOctetString, max_size, buffer, bufPos);
-    
-    // printf("Buffer pos: %d \n", bufPos);
-    
-    /* Encode MAC */
-
-    bufPos = BerEncoder_encodeOctetString(0x8f, macOctetString, mac_bytes_size, buffer, bufPos); 
-    
-    self->extensionLength = bufPos - pdu_bufPos;
 
     // printf("Extension len: %d \n", self->extensionLength);
     
@@ -831,21 +835,23 @@ GoosePublisher_publish(GoosePublisher self, LinkedList dataSet)
     if (self->sqNum == 0)
         self->sqNum = 1;
 
-    // int lengthIndex = self->lengthField;
+    if (strncmp(GoosePublisher_getCryptoAlgo(self), "none", 4) == 0){
+        int lengthIndex = self->lengthField;
 
-    // size_t gooseLength = self->payloadLength + 8;
+        size_t gooseLength = self->payloadLength + 8;
 
-    // self->buffer[lengthIndex] = gooseLength / 256;
-    // self->buffer[lengthIndex + 1] = gooseLength & 0xff;
+        self->buffer[lengthIndex] = gooseLength / 256;
+        self->buffer[lengthIndex + 1] = gooseLength & 0xff;
 
-    // // The "Reserved 1" field comes after the Length, 
-    // // therefore we apply the "Extension" length there.
+        // The "Reserved 1" field comes after the Length, 
+        // therefore we apply the "Extension" length there.
 
-    // self->buffer[lengthIndex + 2] = 0x00;
-    // self->buffer[lengthIndex + 3] = self->extensionLength;
+        self->buffer[lengthIndex + 2] = 0x00;
+        self->buffer[lengthIndex + 3] = self->extensionLength;
 
-    // TODO: The "Reserved 2" field comes after the "Reserved 1", 
-    // therefore we apply the "CRC" there.
+        // TODO: The "Reserved 2" field comes after the "Reserved 1", 
+        // therefore we apply the "CRC" there.
+    }
 
     if (DEBUG_GOOSE_PUBLISHER)
         printf("GOOSE_PUBLISHER: send GOOSE message\n");
