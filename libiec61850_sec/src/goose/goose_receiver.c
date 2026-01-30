@@ -734,8 +734,6 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
             bufPosExt = BerDecoder_decodeLength(buffer, &elementLength, bufPosExt, apduLength);
             if (bufPosExt < 0) {
                 
-                printf("GOOSE_SUBSCRIBER: Malformed message: failed to decode BER length tag!\n");
-                
                 if (DEBUG_GOOSE_SUBSCRIBER)
                     printf("GOOSE_SUBSCRIBER: Malformed message: failed to decode BER length tag!\n");
                 return 0;
@@ -751,13 +749,10 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
             // printf("TAG is: %.2x\n", tag);
             // printf("bufPosExt is: %d\n", bufPosExt);
             // printf("elementLength is: %d\n", elementLength);
-            
-            // Start measuring time
-            struct timespec start, end;
 
             if(tag == 0x30) {
                 
-                clock_gettime(CLOCK_MONOTONIC, &start); // Start time
+                
     
                 bufPosExt = BerDecoder_decodeLength(buffer, &elementLength, extensionPos, apduLength);
     
@@ -769,239 +764,75 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                 
                 // printf("Crypto Algo %s\n", GooseReceiver_getCryptoAlgo(self));
                 
+                unsigned char *message = self->buffer + 12;
+                int dataLength = bufPos + (apduLength - extensionLength) + 7;
+                unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
+
+                // Copy extension from buffer
                 unsigned char extension[elementLength];
                 memcpy(extension, buffer + bufPosExt, elementLength);
-                
+
+                // Print extension for debugging
                 printf("Extension is: \n");
                 for(int i = 0; i < elementLength; i++){
                     printf("%.2x", extension[i]);
                 }
                 printf("\n");
 
-                
-
-                if (strncmp(GooseReceiver_getCryptoAlgo(self), "hmac", 4) == 0){
-                    // int max_size = fullEnd - (crypto_auth_hmacsha256_BYTES) +1; //
-                    
+                // Initialize libsodium if needed
+                const char *algo = GooseReceiver_getCryptoAlgo(self);
+                if (strncmp(algo, "ascon", 5) != 0) {  // Ascon doesn't use libsodium
                     if (sodium_init() == -1) {
                         return 1;
                     }
-
-                    unsigned char *message = self->buffer + 12;
-                    int dataLength = bufPos + (apduLength - extensionLength) + 7;
-
-                    // printf("Message is: \n");
-                    // for(int i = 0; i < dataLength; i++){
-                    //     printf("%.2x", message[i]);
-                    // }
-                    // printf(" for size %d \n", dataLength);
-
-                    unsigned char hash[crypto_auth_hmacsha256_BYTES];
-
-                    // TODO: key should be passed as parameter from the C file that is using this lib
-                    unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
-
-                    crypto_auth_hmacsha256(hash, message, dataLength, key);
-
-                    // printf("Hash is: \n");
-                    // for(unsigned int i = 0; i < crypto_auth_hmacsha256_BYTES; i++){
-                    //     printf("%.2x", hash[i]);
-                    // }
-                    // printf("\n");
-
-                    
-                    if (strncmp(extension, hash, crypto_auth_hmacsha256_BYTES) != 0){
-                        printf("Verification not successful, please abort...\n");
-                    }
-                    else{
-
-                        clock_gettime(CLOCK_MONOTONIC, &end); // End time
-                        // Calculate time difference in milliseconds
-                        double time_spent = (end.tv_sec - start.tv_sec) * 1000.0; // Seconds to milliseconds
-                        time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
-                        
-                        printf("HMAC Time measured: %.8f milliseconds.\n", time_spent);
-
-                        // Save the result to the file
-                        FILE *file = fopen(self->filename, "a"); // Open in append mode
-                        if (file == NULL) {
-                            perror("Error opening file");
-                            return 1;
-                        }
-                        fprintf(file, "%.8f\n", time_spent);
-                        fclose(file);
-                        
-                    }
-            
                 }
-                else if (strncmp(GooseReceiver_getCryptoAlgo(self), "blake2b", 7) == 0){
-                    // int max_size = fullEnd - (crypto_generichash_BYTES) +1;
-                    
-                    if (sodium_init() == -1) {
-                        return 1;
-                    }
 
-                    unsigned char *message = self->buffer + 12;
-                    int dataLength = bufPos + (apduLength - extensionLength) + 7;
+                // Verify based on algorithm
+                int mac_bytes_size;
+                unsigned char *hash = NULL;
 
-                    // printf("Message is: \n");
-                    // for(int i = 0; i < max_size; i++){
-                    //     printf("%.2x", message[i]);
-                    // }
-                    // printf(" for size %d \n", max_size);
+                if (strncmp(algo, "hmac", 4) == 0) {
+                    mac_bytes_size = crypto_auth_hmacsha256_BYTES;
+                    unsigned char hmac_hash[crypto_auth_hmacsha256_BYTES];
+                    crypto_auth_hmacsha256(hmac_hash, message, dataLength, key);
+                    hash = hmac_hash;
+                } else if (strncmp(algo, "blake2b", 7) == 0) {
+                    mac_bytes_size = crypto_generichash_BYTES;
+                    unsigned char blake2b_hash[crypto_generichash_BYTES];
+                    crypto_generichash(blake2b_hash, crypto_generichash_BYTES, message, dataLength, key, sizeof(key));
+                    hash = blake2b_hash;
+                } else if (strncmp(algo, "blake2s", 7) == 0) {
+                    mac_bytes_size = BLAKE2S_OUTBYTES;
+                    unsigned char blake2s_hash[BLAKE2S_OUTBYTES];
+                    blake2s(blake2s_hash, BLAKE2S_OUTBYTES, message, dataLength, key, BLAKE2S_KEYBYTES);
+                    hash = blake2s_hash;
+                } else if (strncmp(algo, "ascon", 5) == 0) {
+                    mac_bytes_size = CRYPTO_BYTES;
+                    hash = (unsigned char *)malloc(CRYPTO_BYTES);
+                    ascon_auth(message, dataLength, key, hash);
 
-                    unsigned char hash[crypto_generichash_BYTES];
-
-                    // TODO: key should be passed as parameter from the C file that is using this lib
-                    unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
-
-                    crypto_generichash(
-                        hash, crypto_generichash_BYTES,
-                        (const unsigned char *)message, dataLength,
-                        key, sizeof(key)
-                    );
-
-                    // printf("Hash is: \n");
-                    // for(unsigned int i = 0; i < crypto_generichash_BYTES; i++){
-                    //     printf("%.2x", hash[i]);
-                    // }
-                    // printf("\n");
-
-                    
-                    if (strncmp(extension, hash, crypto_generichash_BYTES) != 0){
-                        printf("Verification not successful, please abort...\n");
-                    }
-                    else{
-
-                        clock_gettime(CLOCK_MONOTONIC, &end); // End time
-                        // Calculate time difference in milliseconds
-                        double time_spent = (end.tv_sec - start.tv_sec) * 1000.0; // Seconds to milliseconds
-                        time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
-                        
-                        printf("BLAKE2b Time measured: %.8f milliseconds.\n", time_spent);
-
-                        // Save the result to the file
-                        FILE *file = fopen(self->filename, "a"); // Open in append mode
-                        if (file == NULL) {
-                            perror("Error opening file");
-                            return 1;
-                        }
-                        fprintf(file, "%.8f\n", time_spent);
-                        fclose(file);
-                        
-                    }
-                    
-                }
-                else if (strncmp(GooseReceiver_getCryptoAlgo(self), "blake2s", 7) == 0){
-                    // int max_size = fullEnd - (BLAKE2S_OUTBYTES) +1;
-                    
-                    if (sodium_init() == -1) {
-                        return 1;
-                    }
-
-                    unsigned char *message = self->buffer + 12;
-                    int dataLength = bufPos + (apduLength - extensionLength) + 7;
-
-                    // printf("Message is: \n");
-                    // for(int i = 0; i < max_size; i++){
-                    //     printf("%.2x", message[i]);
-                    // }
-                    // printf(" for size %d \n", max_size);
-
-                    unsigned char hash[BLAKE2S_OUTBYTES];
-
-                    // TODO: key should be passed as parameter from the C file that is using this lib
-                    unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
-
-                    blake2s(hash, BLAKE2S_OUTBYTES, message, dataLength, key, BLAKE2S_KEYBYTES);
-
-
-                    // printf("Hash is: \n");
-                    // for(unsigned int i = 0; i < BLAKE2S_OUTBYTES; i++){
-                    //     printf("%.2x", hash[i]);
-                    // }
-                    // printf("\n");
-
-                    
-                    if (strncmp(extension, hash, BLAKE2S_OUTBYTES) != 0){
-                        printf("Verification not successful, please abort...\n");
-                    }
-                    else{
-
-                        clock_gettime(CLOCK_MONOTONIC, &end); // End time
-                        // Calculate time difference in milliseconds
-                        double time_spent = (end.tv_sec - start.tv_sec) * 1000.0; // Seconds to milliseconds
-                        time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
-                        
-                        printf("BLAKE2s Time measured: %.8f milliseconds.\n", time_spent);
-
-                        // Save the result to the file
-                        FILE *file = fopen(self->filename, "a"); // Open in append mode
-                        if (file == NULL) {
-                            perror("Error opening file");
-                            return 1;
-                        }
-                        fprintf(file, "%.8f\n", time_spent);
-                        fclose(file);
-                        
-                    }
-                    
-                }
-                else if (strncmp(GooseReceiver_getCryptoAlgo(self), "ascon", 5) == 0){
-                    // int max_size = fullEnd - (CRYPTO_BYTES) +1;
-                    
-                    // if (sodium_init() == -1) {
-                    //     return 1;
-                    // }
-
-                    // unsigned char message [max_size];
-                    // memmove(message, buffer, max_size);
-
-                    unsigned char *message = self->buffer + 12;
-                    int dataLength = bufPos + (apduLength - extensionLength) + 7;
-
+                    // Print message and hash for debugging (Ascon-specific)
                     printf("ASCON Message is: \n");
                     for(int i = 0; i < dataLength; i++){
                         printf("%.2x", message[i]);
                     }
                     printf(" for size %d \n", dataLength);
 
-                    unsigned char *hash = (unsigned char *)malloc(CRYPTO_BYTES);
-
-                    // TODO: key should be passed as parameter from the C file that is using this lib
-                    unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
-
-                    ascon_auth(message, dataLength, key, hash);
-                    
                     printf("Hash is: \n");
                     for(unsigned int i = 0; i < CRYPTO_BYTES; i++){
                         printf("%.2x", hash[i]);
                     }
                     printf("\n");
+                }
 
-                    
-                    if (strncmp(extension, hash, CRYPTO_BYTES) != 0){
-                        printf("Verification not successful, please abort...\n");
-                    }
-                    else{
+                // Verify the hash against the extension
+                if (strncmp(extension, hash, mac_bytes_size) != 0) {
+                    printf("Verification not successful, please abort...\n");
+                }
 
-                        clock_gettime(CLOCK_MONOTONIC, &end); // End time
-                        // Calculate time difference in milliseconds
-                        double time_spent = (end.tv_sec - start.tv_sec) * 1000.0; // Seconds to milliseconds
-                        time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
-                        
-                        printf("ASCON Time measured: %.8f milliseconds.\n", time_spent);
-
-                        // Save the result to the file
-                        FILE *file = fopen(self->filename, "a"); // Open in append mode
-                        if (file == NULL) {
-                            perror("Error opening file");
-                            return 1;
-                        }
-                        fprintf(file, "%.8f\n", time_spent);
-                        fclose(file);
-                        
-                    }
+                // Clean up if using Ascon
+                if (strncmp(algo, "ascon", 5) == 0) {
+                    free(hash);
                 }
 
                 break;
@@ -1311,7 +1142,7 @@ parseGooseMessage(GooseReceiver self, uint8_t* buffer, int numbytes)
     reserved_1 = buffer[bufPos++];
     reserved_1 = buffer[bufPos++];
     int extensionLength = reserved_1;
-    printf("Extension len: %d\n", extensionLength);
+    // printf("Extension len: %d\n", extensionLength);
 
     /* skip reserved 2 fields */
     bufPos += 2;
@@ -1369,6 +1200,7 @@ parseGooseMessage(GooseReceiver self, uint8_t* buffer, int numbytes)
             printf("%.2x", buffer[i]);
         }
         printf("\n");
+        // printf("APDU len: %d\n", apduLength);
     
         parseGoosePayload(self, buffer + bufPos, apduLength, extensionPos, extensionLength);
     }
@@ -1528,11 +1360,30 @@ GooseReceiver_stopThreadless(GooseReceiver self)
 /* call after reception of ethernet frame */
 bool
 GooseReceiver_tick(GooseReceiver self)
-{
+{   
+    // Start measuring time
+    struct timespec start, end;
+    clock_gettime(CLOCK_MONOTONIC, &start); // Start time
+
     int packetSize = Ethernet_receivePacket(self->ethSocket, self->buffer, ETH_BUFFER_LENGTH);
 
     if (packetSize > 0) {
         parseGooseMessage(self, self->buffer, packetSize);
+        // Measure and print time
+        clock_gettime(CLOCK_MONOTONIC, &end);
+        double time_spent = (end.tv_sec - start.tv_sec) * 1000.0;
+        time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0;
+        printf("%s Time measured: %.8f milliseconds.\n", GooseReceiver_getCryptoAlgo(self), time_spent);
+
+        // Save the result to the file
+        FILE *file = fopen(self->filename, "a");
+        if (file == NULL) {
+            perror("Error opening file");
+            return 1;
+        }
+        fprintf(file, "%.8f\n", time_spent);
+        fclose(file);
+
         return true;
     }
     else

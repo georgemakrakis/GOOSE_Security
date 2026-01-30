@@ -451,294 +451,111 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
 
     /* Extension part */
 
-    // Start measuring time
-    struct timespec start, end;
-    clock_gettime(CLOCK_MONOTONIC, &start); // Start time
-
-    /* Do the MAC first*/
-
     printf("BUFFER is: \n");
     for(int i = 16; i < bufPos + self->payloadStart; i++){
         printf("%.2x", self->buffer[i]);
     }
     printf("\n");
 
-    printf("Crypto Algo %s\n", GoosePublisher_getCryptoAlgo(self));
-    unsigned char *hash;
-    uint8_t *macOctetString;
-    uint32_t mac_bytes_size;
-    if (strncmp(GoosePublisher_getCryptoAlgo(self), "hmac", 4) == 0){
+    if (strncmp(GoosePublisher_getCryptoAlgo(self), "none", 4) == 0) {
+        return bufPos;
+    }
 
-        // Set length + extension (including MAC) for calculation of MAC
-        self->payloadLength = bufPos + 54 + 2; // 54 is the extension length + 2 of the SEQ Len
+    /* Extension part */
 
-        int lengthIndex = self->lengthField;
+    /* Do the MAC first*/
 
-        size_t gooseLength = self->payloadLength + 8;
+    // printf("Crypto Algo %s\n", GoosePublisher_getCryptoAlgo(self));
+    
+    unsigned char *hash = NULL;
+    uint8_t *macOctetString = NULL;
+    uint32_t mac_bytes_size = 0;
+    int lengthIndex = self->lengthField;
+    unsigned char *message = self->buffer + 16;
+    int dataLength = bufPos + self->payloadStart - 16;
+    unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
 
-        self->buffer[lengthIndex] = gooseLength / 256;
-        self->buffer[lengthIndex + 1] = gooseLength & 0xff;
+    // Set up common fields
+    int extensionLength;
+    int totalLengthOffset;
+    const char *algo = GoosePublisher_getCryptoAlgo(self);
 
-        // Set reservred 1 in extension (including MAC) in calculation of MAC
-        self->buffer[lengthIndex + 2] = 0x00;
-        self->buffer[lengthIndex + 3] = 54 + 2; // 54 is the extension length + 2 of the SEQ Len
-
-        // int max_size = bufPos;
-        unsigned char *message = self->buffer + 16;
-        int dataLength = bufPos + self->payloadStart - 16;
-
+    // Determine algorithm-specific parameters
+    if (strncmp(algo, "hmac", 4) == 0) {
         if (sodium_init() == -1) {
             return 1;
         }
-
-        printf("Message is: \n");
-        for(int i = 0; i < dataLength; i++){
-            printf("%.2x", message[i]);
-        }
-        printf(" for size %d \n", dataLength);
-
-        // unsigned char hash[crypto_auth_hmacsha256_BYTES];
-        hash = (unsigned char *)malloc(crypto_auth_hmacsha256_BYTES);
-
-        // TODO: key should be passed as parameter from the C file that is using this lib
-        unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
-
-        crypto_auth_hmacsha256(hash, message, dataLength, key);
-
-        macOctetString = (uint8_t *)malloc(crypto_auth_hmacsha256_BYTES);
-        memmove(macOctetString, hash, crypto_auth_hmacsha256_BYTES);
-
-        printf("Hash is: ");
-        for(unsigned int i = 0; i < crypto_auth_hmacsha256_BYTES; i++){
-            printf("%.2x", hash[i]);
-        }
-        printf("\n");
-
+        extensionLength = 54;
+        totalLengthOffset = 2;
         mac_bytes_size = crypto_auth_hmacsha256_BYTES;
-
-        clock_gettime(CLOCK_MONOTONIC, &end); // End time
-        // Calculate time difference in milliseconds
-        double time_spent = (end.tv_sec - start.tv_sec) * 1000.0; // Seconds to milliseconds
-        time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
-        
-        printf("HMAC Time measured: %.8f milliseconds.\n", time_spent);
-
-        // Save the result to the file
-        FILE *file = fopen(self->filename, "a"); // Open in append mode
-        if (file == NULL) {
-            perror("Error opening file");
-            return 1;
-        }
-        fprintf(file, "%.8f\n", time_spent);
-        fclose(file);
-
-    }
-    else if (strncmp(GoosePublisher_getCryptoAlgo(self), "blake2b", 7) == 0){
-        // int max_size = bufPos;
-
-        // Set length + extension (including MAC) for calculation of MAC
-        self->payloadLength = bufPos + 54 + 2; // 54 is the extension length + 2 of the SEQ Len
-
-        int lengthIndex = self->lengthField;
-
-        size_t gooseLength = self->payloadLength + 8;
-
-        self->buffer[lengthIndex] = gooseLength / 256;
-        self->buffer[lengthIndex + 1] = gooseLength & 0xff;
-
-        // Set reservred 1 in extension (including MAC) in calculation of MAC
-        self->buffer[lengthIndex + 2] = 0x00;
-        self->buffer[lengthIndex + 3] = 54 + 2; // 54 is the extension length + 2 of the SEQ Len
-
-        // int max_size = bufPos;
-        unsigned char *message = self->buffer + 16;
-        int dataLength = bufPos + self->payloadStart - 16;
-
+    } else if (strncmp(algo, "blake2b", 7) == 0) {
         if (sodium_init() == -1) {
             return 1;
         }
-
-        // printf("Message is: \n");
-        // for(int i = 0; i < max_size; i++){
-        //     printf("%.2x", message[i]);
-        // }
-        // printf(" for size %d \n", max_size);
-
-        // unsigned char hash[crypto_generichash_BYTES];
-        hash = (unsigned char *)malloc(crypto_generichash_BYTES);
-
-        // TODO: key should be passed as parameter from the C file that is using this lib
-        unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
-
-        crypto_generichash(
-            hash, crypto_generichash_BYTES,
-            (const unsigned char *)message, dataLength,
-            key, sizeof(key)
-        );
-
-        // uint8_t macOctetString[crypto_generichash_BYTES];
-        macOctetString = (uint8_t *)malloc(crypto_generichash_BYTES);
-        memmove(macOctetString, hash, crypto_generichash_BYTES);
-
-        // printf("Hash is: ");
-        // for(unsigned int i = 0; i < crypto_generichash_BYTES; i++){
-        //     printf("%.2x", hash[i]);
-        // }
-        // printf("\n");
-
+        extensionLength = 54;
+        totalLengthOffset = 2;
         mac_bytes_size = crypto_generichash_BYTES;
-
-        clock_gettime(CLOCK_MONOTONIC, &end); // End time
-        // Calculate time difference in milliseconds
-        double time_spent = (end.tv_sec - start.tv_sec) * 1000.0; // Seconds to milliseconds
-        time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
-        
-        printf("BLAKE2b Time measured: %.8f milliseconds.\n", time_spent);
-
-        // Save the result to the file
-        FILE *file = fopen(self->filename, "a"); // Open in append mode
-        if (file == NULL) {
-            perror("Error opening file");
-            return 1;
-        }
-        fprintf(file, "%.8f\n", time_spent);
-        fclose(file);
-    }
-    else if (strncmp(GoosePublisher_getCryptoAlgo(self), "blake2s", 7) == 0){
-        // int max_size = bufPos;
-        
-        // Set length + extension (including MAC) for calculation of MAC
-        self->payloadLength = bufPos + 54 + 2; // 54 is the extension length + 2 of the SEQ Len
-
-        int lengthIndex = self->lengthField;
-
-        size_t gooseLength = self->payloadLength + 8;
-
-        self->buffer[lengthIndex] = gooseLength / 256;
-        self->buffer[lengthIndex + 1] = gooseLength & 0xff;
-
-        // Set reservred 1 in extension (including MAC) in calculation of MAC
-        self->buffer[lengthIndex + 2] = 0x00;
-        self->buffer[lengthIndex + 3] = 54 + 2; // 54 is the extension length + 2 of the SEQ Len
-
-        // int max_size = bufPos;
-        unsigned char *message = self->buffer + 16;
-        int dataLength = bufPos + self->payloadStart - 16;
-
-        if (sodium_init() == -1) {
-            return 1;
-        }
-
-        // printf("Message is: \n");
-        // for(int i = 0; i < max_size; i++){
-        //     printf("%.2x", message[i]);
-        // }
-        // printf(" for size %d \n", max_size);
-
-        // unsigned char hash[BLAKE2S_OUTBYTES];
-        hash = (unsigned char *)malloc(BLAKE2S_OUTBYTES);
-
-        // TODO: key should be passed as parameter from the C file that is using this lib
-        unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
-
-        blake2s(hash, BLAKE2S_OUTBYTES, message, dataLength, key, BLAKE2S_KEYBYTES);
-
-        // uint8_t macOctetString[BLAKE2S_OUTBYTES];
-        macOctetString = (uint8_t *)malloc(BLAKE2S_OUTBYTES);
-        memmove(macOctetString, hash, BLAKE2S_OUTBYTES);
-
-        // printf("Hash is: ");
-        // for(unsigned int i = 0; i < BLAKE2S_OUTBYTES; i++){
-        //     printf("%.2x", hash[i]);
-        // }
-        // printf("\n");
-
+    } else if (strncmp(algo, "blake2s", 7) == 0) {
+        extensionLength = 54;
+        totalLengthOffset = 2;
         mac_bytes_size = BLAKE2S_OUTBYTES;
-
-        clock_gettime(CLOCK_MONOTONIC, &end); // End time
-        // Calculate time difference in milliseconds
-        double time_spent = (end.tv_sec - start.tv_sec) * 1000.0; // Seconds to milliseconds
-        time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
-        
-        printf("BLAKE2s Time measured: %.8f milliseconds.\n", time_spent);
-
-        // Save the result to the file
-        FILE *file = fopen(self->filename, "a"); // Open in append mode
-        if (file == NULL) {
-            perror("Error opening file");
-            return 1;
-        }
-        fprintf(file, "%.8f\n", time_spent);
-        fclose(file);
-    }
-    else if (strncmp(GoosePublisher_getCryptoAlgo(self), "ascon", 5) == 0){
-        // int max_size = bufPos;
-
-        // Set length + extension (including MAC) for calculation of MAC
-        self->payloadLength = bufPos + 38 + 2; // 38 is the extension length + 2 of the SEQ Len
-
-        int lengthIndex = self->lengthField;
-
-        size_t gooseLength = self->payloadLength + 8;
-
-        self->buffer[lengthIndex] = gooseLength / 256;
-        self->buffer[lengthIndex + 1] = gooseLength & 0xff;
-
-        // Set reservred 1 in extension (including MAC) in calculation of MAC
-        self->buffer[lengthIndex + 2] = 0x00;
-        self->buffer[lengthIndex + 3] = 38 + 2; // 54 is the extension length + 2 of the SEQ Len
-
-        // int max_size = bufPos;
-        unsigned char *message = self->buffer + 16;
-        int dataLength = bufPos + self->payloadStart - 16;
-
-        printf("Message is: \n");
-        for(int i = 0; i < dataLength; i++){
-            printf("%.2x", message[i]);
-        }
-        printf(" for size %d \n", dataLength);
-
-        // unsigned char hash[CRYPTO_BYTES];
-        hash = (unsigned char *)malloc(CRYPTO_BYTES);
-
-        // TODO: key should be passed as parameter from the C file that is using this lib
-        unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
-
-        ascon_auth(message, dataLength, key, hash);
-        
-        // uint8_t macOctetString[CRYPTO_BYTES];
-        macOctetString = (uint8_t *)malloc(CRYPTO_BYTES);
-        memmove(macOctetString, hash, CRYPTO_BYTES);
-
-        printf("Hash is: ");
-        for(unsigned int i = 0; i < CRYPTO_BYTES; i++){
-            printf("%.2x", hash[i]);
-        }
-        printf("\n");
-
+    } else if (strncmp(algo, "ascon", 5) == 0) {
+        extensionLength = 38;
+        totalLengthOffset = 2;
         mac_bytes_size = CRYPTO_BYTES;
-
-        clock_gettime(CLOCK_MONOTONIC, &end); // End time
-        // Calculate time difference in milliseconds
-        double time_spent = (end.tv_sec - start.tv_sec) * 1000.0; // Seconds to milliseconds
-        time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0; // Nanoseconds to milliseconds
-        
-        printf("ASCON Time measured: %.8f milliseconds.\n", time_spent);
-
-        // Save the result to the file
-        FILE *file = fopen(self->filename, "a"); // Open in append mode
-        if (file == NULL) {
-            perror("Error opening file");
-            return 1;
-        }
-        fprintf(file, "%.8f\n", time_spent);
-        fclose(file);
     }
+
+    printf("APDU len: %d\n", bufPos);
+    printf("Ext len: %d\n", extensionLength);
+    printf("Offset len: %d\n", totalLengthOffset);
+
+    // Set length + extension (including MAC) for calculation of MAC
+    self->payloadLength = bufPos + extensionLength + totalLengthOffset;
+
+    // Update buffer fields
+    size_t gooseLength = self->payloadLength + 8;
+    self->buffer[lengthIndex] = gooseLength / 256;
+    self->buffer[lengthIndex + 1] = gooseLength & 0xff;
+    self->buffer[lengthIndex + 2] = 0x00;
+    self->buffer[lengthIndex + 3] = extensionLength + totalLengthOffset;
+
+    // Allocate memory for hash and MAC
+    hash = (unsigned char *)malloc(mac_bytes_size);
+    macOctetString = (uint8_t *)malloc(mac_bytes_size);
+    if (!hash || !macOctetString) {
+        free(hash);
+        free(macOctetString);
+        return -1;
+    }
+
+    printf("Message is: \n");
+    for(int i = 0; i < dataLength; i++){
+        printf("%.2x", message[i]);
+    }
+    printf(" for size %d \n", dataLength);
+
+    // Calculate hash based on algorithm
+
+    if (strncmp(algo, "hmac", 4) == 0) {
+        crypto_auth_hmacsha256(hash, message, dataLength, key);
+    } else if (strncmp(algo, "blake2b", 7) == 0) {
+        crypto_generichash(hash, crypto_generichash_BYTES, message, dataLength, key, sizeof(key));
+    } else if (strncmp(algo, "blake2s", 7) == 0) {
+        blake2s(hash, BLAKE2S_OUTBYTES, message, dataLength, key, BLAKE2S_KEYBYTES);
+    } else if (strncmp(algo, "ascon", 5) == 0) {
+        ascon_auth(message, dataLength, key, hash);
+    }
+
+    memmove(macOctetString, hash, mac_bytes_size);
+
+    printf("Hash is: ");
+    for(unsigned int i = 0; i < mac_bytes_size; i++){
+        printf("%.2x", hash[i]);
+    }
+    printf("\n");
     
 
     if (strncmp(GoosePublisher_getCryptoAlgo(self), "none", 4) != 0){
-
-        printf("NOT NONE!!!!!!!!!!!!\n");
         // Have the length up to this point to then calculate the "Extension" one
         int32_t pdu_bufPos = bufPos;
 
@@ -819,6 +636,11 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
 int
 GoosePublisher_publish(GoosePublisher self, LinkedList dataSet)
 {
+
+    // Start measuring time
+    struct timespec start, end;
+    clock_gettime(CLOCK_MONOTONIC, &start); // Start time
+
     uint8_t* buffer = self->buffer + self->payloadStart;
 
     size_t maxPayloadSize = GOOSE_MAX_MESSAGE_SIZE - self->payloadStart;
@@ -859,6 +681,21 @@ GoosePublisher_publish(GoosePublisher self, LinkedList dataSet)
     
 
     Ethernet_sendPacket(self->ethernetSocket, self->buffer, self->payloadStart + self->payloadLength);
+    
+    // Measure and print time
+    clock_gettime(CLOCK_MONOTONIC, &end);
+    double time_spent = (end.tv_sec - start.tv_sec) * 1000.0;
+    time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0;
+    printf("%s Time measured: %.8f milliseconds.\n", GoosePublisher_getCryptoAlgo(self), time_spent);
+
+    // Save the result to the file
+    FILE *file = fopen(self->filename, "a");
+    if (file == NULL) {
+        perror("Error opening file");
+    } else {
+        fprintf(file, "%.8f\n", time_spent);
+        fclose(file);
+    }
 
     return 0;
 }
