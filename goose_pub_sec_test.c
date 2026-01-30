@@ -7,25 +7,53 @@
 #include "mms_value.h"
 #include "goose_publisher.h"
 #include "hal_thread.h"
+#include <errno.h>   // for errno
+#include <limits.h>  // for INT_MAX, INT_MIN
 
 /* has to be executed as root! */
 int
 main(int argc, char **argv)
 {
     char *interface;
+    int dataSetEntries = 3; // TODO: Calculate in bytes for reporting purposes
 
-    if (argc > 1)
+    if (argc > 1){
         interface = argv[1];
-    else
+        
+        errno = 0;
+        char *p;
+        long conv = strtol(argv[3], &p, 10);
+
+        // Check for errors: e.g., the string does not represent an integer
+        // or the integer is larger than int
+        if (errno != 0 || *p != '\0' || conv > INT_MAX || conv < INT_MIN) {
+            // Put here the handling of the error, like exiting the program with
+            // an error message
+        } 
+        else {
+            // No error
+            dataSetEntries = conv;
+
+        }
+    }
+    else{
         interface = "eth1";
+    }
         
     printf("Using interface %s\n", interface);
+    printf("Using dataSetEntries %d\n", dataSetEntries);
 
     LinkedList dataSetValues = LinkedList_create();
 
     LinkedList_add(dataSetValues, MmsValue_newIntegerFromInt32(1234));
     LinkedList_add(dataSetValues, MmsValue_newBinaryTime(false));
     LinkedList_add(dataSetValues, MmsValue_newIntegerFromInt32(5678));
+
+    if(dataSetEntries > 3){
+        for (int i = 3; i < dataSetEntries; i++){
+            LinkedList_add(dataSetValues, MmsValue_newIntegerFromInt32(5678));
+        }   
+    }
 
     CommParameters gooseCommParameters;
 

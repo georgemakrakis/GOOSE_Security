@@ -825,7 +825,7 @@ GoosePublisher_publish(GoosePublisher self, LinkedList dataSet)
 
     self->payloadLength = createGoosePayload(self, dataSet, buffer, maxPayloadSize);
 
-    printf("Extension Len: %d\n", self->extensionLength);
+    // printf("Extension Len: %d\n", self->extensionLength);
 
     if (self->payloadLength == -1)
         return -1;
