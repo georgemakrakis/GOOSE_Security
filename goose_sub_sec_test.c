@@ -56,17 +56,15 @@ main(int argc, char** argv)
 
         if (strcmp(argv[2], "hmac") == 0){
             GooseReceiver_setCryptoAlgo(receiver, "hmac");
-        }
-        else if (strcmp(argv[2], "blake2b") == 0){
+        } else if  (strcmp(argv[2], "gmac") == 0){
+            GooseReceiver_setCryptoAlgo(receiver, "gmac");
+        }else if (strcmp(argv[2], "blake2b") == 0){
             GooseReceiver_setCryptoAlgo(receiver, "blake2b");
-        }
-        else if (strcmp(argv[2], "blake2s") == 0){
+        }else if (strcmp(argv[2], "blake2s") == 0){
             GooseReceiver_setCryptoAlgo(receiver, "blake2s");
-        }
-        else if (strcmp(argv[2], "ascon") == 0){
+        }else if (strcmp(argv[2], "ascon") == 0){
             GooseReceiver_setCryptoAlgo(receiver, "ascon");
-        }
-        else{
+        }else{
             GooseReceiver_setCryptoAlgo(receiver, "none");
         }
 

@@ -723,6 +723,9 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
         // }
         // int extensionPos = length - extensionLength;
 
+        // Used for AES-GMAC
+        unsigned char nonce[crypto_aead_aes256gcm_NPUBBYTES];
+
         int bufPosExt = bufPos;
         int fullEnd = gooseLength + extensionLength;
         printf("fullEnd %d\n", fullEnd);
@@ -750,14 +753,24 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
             // printf("bufPosExt is: %d\n", bufPosExt);
             // printf("elementLength is: %d\n", elementLength);
 
-            if(tag == 0x30) {
-                
-                
-    
+            if(tag == 0x30) {            
                 bufPosExt = BerDecoder_decodeLength(buffer, &elementLength, extensionPos, apduLength);
     
                 // printf("bufPosExt is: %d\n", bufPosExt);
                 // printf("elementLength is: %d\n", elementLength);
+            }
+
+            if(tag == 0x90) {
+                
+                // nonce = BerDecoder_decodeString(buffer, crypto_aead_aes256gcm_NPUBBYTES, bufPos, crypto_aead_aes256gcm_NPUBBYTES);
+                
+                memcpy(nonce, buffer + bufPosExt, crypto_aead_aes256gcm_NPUBBYTES);
+
+                // printf("Nonce is: ");
+                // for(unsigned int i = 0; i < crypto_aead_aes256gcm_NPUBBYTES; i++){
+                //     printf("%.2x", nonce[i]);
+                // }
+                // printf("\n");
             }
 
             if(tag == 0x8f) { /* authentication TLV */
@@ -772,7 +785,6 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                 unsigned char extension[elementLength];
                 memcpy(extension, buffer + bufPosExt, elementLength);
 
-                // Print extension for debugging
                 printf("Extension is: \n");
                 for(int i = 0; i < elementLength; i++){
                     printf("%.2x", extension[i]);
@@ -796,6 +808,19 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                     unsigned char hmac_hash[crypto_auth_hmacsha256_BYTES];
                     crypto_auth_hmacsha256(hmac_hash, message, dataLength, key);
                     hash = hmac_hash;
+                } else if (strncmp(algo, "gmac", 4) == 0) {
+                    mac_bytes_size = crypto_aead_aes256gcm_ABYTES;
+                    unsigned char gmac_hash[crypto_generichash_BYTES];
+                    unsigned char plaintext[dataLength];
+                    crypto_aead_aes256gcm_encrypt_detached(
+                            plaintext,
+                            gmac_hash, NULL,
+                            message, dataLength,
+                            NULL,0,
+                            NULL,
+                            nonce, key
+                    );
+                    hash = gmac_hash;
                 } else if (strncmp(algo, "blake2b", 7) == 0) {
                     mac_bytes_size = crypto_generichash_BYTES;
                     unsigned char blake2b_hash[crypto_generichash_BYTES];
@@ -828,7 +853,7 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                 // Verify the hash against the extension
                 if (strncmp(extension, hash, mac_bytes_size) != 0) {
                     printf("Verification not successful, please abort...\n");
-                }
+                }        
 
                 // Clean up if using Ascon
                 if (strncmp(algo, "ascon", 5) == 0) {

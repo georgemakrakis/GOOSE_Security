@@ -78,17 +78,15 @@ main(int argc, char **argv)
 
     if (strcmp(argv[2], "hmac") == 0){
         publisher = GoosePublisher_create(&gooseCommParameters, interface, "hmac");
-    }
-    else if (strcmp(argv[2], "blake2b") == 0){
+    }else if (strcmp(argv[2], "gmac") == 0){
+        publisher = GoosePublisher_create(&gooseCommParameters, interface, "gmac");
+    }else if (strcmp(argv[2], "blake2b") == 0){
         publisher = GoosePublisher_create(&gooseCommParameters, interface, "blake2b");
-    }
-    else if (strcmp(argv[2], "blake2s") == 0){
+    }else if (strcmp(argv[2], "blake2s") == 0){
         publisher = GoosePublisher_create(&gooseCommParameters, interface, "blake2s");
-    }
-    else if (strcmp(argv[2], "ascon") == 0){
+    }else if (strcmp(argv[2], "ascon") == 0){
         publisher = GoosePublisher_create(&gooseCommParameters, interface, "ascon");
-    }
-    else{
+    }else{
         publisher = GoosePublisher_create(&gooseCommParameters, interface, "none");
     }
 
@@ -100,7 +98,7 @@ main(int argc, char **argv)
 
         int i = 0;
 
-        for (i = 0; i < 100; i++) {
+        for (i = 0; i < 1; i++) {
             Thread_sleep(100);
 
             if (i != 3) {
