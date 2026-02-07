@@ -63,6 +63,40 @@ class SimpleMininetApp(app_manager.RyuApp):
                     datapath.send_msg(mod)
                     self.logger.info(f"Installed proactive flow: {src_host['ip']} -> {dst_host['ip']} (port={dst_host['port']})")
 
+        multicast_addresses = [
+            {"publisher":"00:00:00:00:00:02", "address": "01:0c:cd:01:00:01", "port": 1}
+        ]
+
+        for publisher in multicast_addresses:            
+            # Match on source and destination IP/MAC
+            match = parser.OFPMatch(
+                # eth_type = 0x0800,
+                eth_type = 0x88b8,
+                # eth_type = ether_types.ETH_TYPE_8021Q,
+                eth_src=publisher["publisher"],
+                eth_dst=publisher["address"]
+            )
+
+            # Forward to the destination port
+            if publisher["port"] == 1:
+                actions = [parser.OFPActionOutput(2)]
+            elif publisher["port"] == 2:
+                actions = [parser.OFPActionOutput(1)]
+
+            inst = [parser.OFPInstructionActions(ofproto.OFPIT_APPLY_ACTIONS, actions)]
+            # Install the flow
+            mod = parser.OFPFlowMod(
+                datapath=datapath,
+                priority=101,  # High priority to override table-miss
+                match=match,
+                instructions=inst
+            )
+            datapath.send_msg(mod)
+            self.logger.info(f"MULTICAST")
+            self.logger.info(f"Installed proactive flow: {publisher['publisher']} -> {publisher['address']}")
+
+        # TODO: add flows for UDP traffic to both hosts
+
 
     @set_ev_cls(ofp_event.EventOFPPacketIn, MAIN_DISPATCHER)
     def packet_in_handler(self, ev):

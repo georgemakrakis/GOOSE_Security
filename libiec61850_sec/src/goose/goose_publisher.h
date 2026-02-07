@@ -55,7 +55,7 @@ typedef struct sGoosePublisher* GoosePublisher;
  * \param interfaceId name of the Ethernet interface to use (e.g. "eth0")
  */
 LIB61850_API GoosePublisher
-GoosePublisher_create(CommParameters* parameters, const char* interfaceID, const char* cryptoAlgo);
+GoosePublisher_create(CommParameters* parameters, const char* interfaceID, const char* cryptoAlgo, int dataSetEntries);
 
 /**
  * \brief Create a new GoosePublisher instance
@@ -65,7 +65,7 @@ GoosePublisher_create(CommParameters* parameters, const char* interfaceID, const
  * \param useVlanTag enable or disable the usage of VLAN tags in GOOSE messages
  */
 LIB61850_API GoosePublisher
-GoosePublisher_createEx(CommParameters* parameters, const char* interfaceID, bool useVlanTag, const char* cryptoAlgo);
+GoosePublisher_createEx(CommParameters* parameters, const char* interfaceID, bool useVlanTag, const char* cryptoAlgo, int dataSetEntries);
 
 /**
  * \brief Release all resources of the GoosePublisher instance

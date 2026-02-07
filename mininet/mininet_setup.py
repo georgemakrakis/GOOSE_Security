@@ -32,7 +32,7 @@ class simple_topo( Topo ):
 
 # topos = { "simple_topo": ( lambda: simple_topo() ) }
 
-def main(scenario="hmac"):
+def main(algo="hmac", entries=3):
 
     topo = simple_topo()
     net = Mininet(topo, build=False, waitConnected=True )
@@ -45,15 +45,25 @@ def main(scenario="hmac"):
     # Pre-populate ARP caches
     h1, h2 = net.get("IED_1", "IED_2")
 
-    # Add ARP entries for h1 and h2
     h1.setARP(ip="192.168.1.3", mac="00:00:00:00:00:03")
     h2.setARP(ip="192.168.1.2", mac="00:00:00:00:00:02")
 
-    # Print ARP caches for verification
     info("*** ARP cache for IED_1:\n")
     print(h1.cmd("arp -n"))
     info("*** ARP cache for IED_2:\n")
     print(h2.cmd("arp -n"))
+    
+    # Subscriber
+    h2.cmd(f"bash -c 'make clean && make' &")
+    h2.cmd(f"bash -c '/home/mininet/goose_test_sec/goose_sub_sec_test IED_2-eth0 {algo} {entries}' &")
+
+    time.sleep(10)
+
+    # Publisher
+    h1.cmd(f"bash -c 'make clean && make' &")
+    h1.cmd(f"bash -c '/home/mininet/goose_test_sec/goose_pub_sec_test IED_1-eth0 {algo} {entries}' &")
+    
+    print("************* DONE WITH GOOSE MESSAGES *************")
 
     CLI(net)
 
@@ -63,10 +73,16 @@ def main(scenario="hmac"):
     return
 
 if __name__ == "__main__":
-    try:
-        scenario = sys.argv[1] # should be the crypto algo?
-    except ValueError as er:
-        print("Provided arg is not a number.")
-        exit(1)
+    # try:
+    #     algo = sys.argv[1] 
+    #     entries = sys.argv[2]
+    # except ValueError as er:
+    #     print("Provided arg is not a number.")
+    #     exit(1)
+
+    algo = sys.argv[1]
+    entries = sys.argv[2]
+
+    # print("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
     
-    main(scenario=scenario)
+    main(algo=algo, entries=entries)

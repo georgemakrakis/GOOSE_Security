@@ -71,7 +71,7 @@ struct sGoosePublisher {
 };
 
 GoosePublisher
-GoosePublisher_createEx(CommParameters* parameters, const char* interfaceID, bool useVlanTag, const char * cryptoAlgo)
+GoosePublisher_createEx(CommParameters* parameters, const char* interfaceID, bool useVlanTag, const char * cryptoAlgo, int dataSetEntries)
 {
     GoosePublisher self = (GoosePublisher) GLOBAL_CALLOC(1, sizeof(struct sGoosePublisher));
 
@@ -79,7 +79,7 @@ GoosePublisher_createEx(CommParameters* parameters, const char* interfaceID, boo
 
         GoosePublisher_setCryptoAlgo(self, cryptoAlgo);
 
-        GoosePublisher_setLogFile(self);
+        GoosePublisher_setLogFile(self, dataSetEntries);
 
         if (prepareGooseBuffer(self, parameters, interfaceID, useVlanTag)) {
             self->timestamp = MmsValue_newUtcTimeByMsTime(Hal_getTimeInMs());
@@ -115,7 +115,7 @@ GoosePublisher_getCryptoAlgo(GoosePublisher self)
 }
 
 void 
-GoosePublisher_setLogFile(GoosePublisher self){
+GoosePublisher_setLogFile(GoosePublisher self, int dataSetEntries){
     // Get current timestamp for the filename
     time_t now;
     time(&now);
@@ -124,14 +124,15 @@ GoosePublisher_setLogFile(GoosePublisher self){
     strftime(timestamp, sizeof(timestamp), "%Y%m%d_%H%M%S", tm_info);
 
     // Create the filename with prefix and timestamp
-    snprintf(self->filename, sizeof(self->filename), "results/publisher_%s_%s.txt", GoosePublisher_getCryptoAlgo(self), timestamp);
+    snprintf(self->filename, sizeof(self->filename), "results/publisher_%s_%d_%s.txt", GoosePublisher_getCryptoAlgo(self), dataSetEntries, timestamp);
+    printf("CREATING LOG FILE\n");
 }
 
 
 GoosePublisher
-GoosePublisher_create(CommParameters* parameters, const char* interfaceID, const char * cryptoAlgo)
+GoosePublisher_create(CommParameters* parameters, const char* interfaceID, const char * cryptoAlgo, int dataSetEntries)
 {
-    return GoosePublisher_createEx(parameters, interfaceID, true, cryptoAlgo);
+    return GoosePublisher_createEx(parameters, interfaceID, true, cryptoAlgo, dataSetEntries);
 }
 
 void

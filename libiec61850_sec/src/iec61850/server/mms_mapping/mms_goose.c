@@ -482,9 +482,9 @@ MmsGooseControlBlock_enable(MmsGooseControlBlock self, MmsMapping* mmsMapping)
                 if (mmsMapping->useIntegratedPublisher) {
 
                     if (self->gooseInterfaceId)
-                        self->publisher = GoosePublisher_createEx(&commParameters, self->gooseInterfaceId, self->useVlanTag, NULL);
+                        self->publisher = GoosePublisher_createEx(&commParameters, self->gooseInterfaceId, self->useVlanTag, NULL, 0);
                     else
-                        self->publisher = GoosePublisher_createEx(&commParameters, self->mmsMapping->gooseInterfaceId, self->useVlanTag, NULL);
+                        self->publisher = GoosePublisher_createEx(&commParameters, self->mmsMapping->gooseInterfaceId, self->useVlanTag, NULL, 0);
 
                     if (self->publisher) {
                         self->minTime = MmsValue_toUint32(MmsValue_getElement(self->mmsValue, 6));

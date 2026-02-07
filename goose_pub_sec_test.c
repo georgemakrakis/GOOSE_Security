@@ -29,6 +29,8 @@ main(int argc, char **argv)
         if (errno != 0 || *p != '\0' || conv > INT_MAX || conv < INT_MIN) {
             // Put here the handling of the error, like exiting the program with
             // an error message
+            printf("Erroneous dataSetEntries parameter \n");
+            return 1;
         } 
         else {
             // No error
@@ -77,17 +79,17 @@ main(int argc, char **argv)
     GoosePublisher publisher = NULL;
 
     if (strcmp(argv[2], "hmac") == 0){
-        publisher = GoosePublisher_create(&gooseCommParameters, interface, "hmac");
+        publisher = GoosePublisher_create(&gooseCommParameters, interface, "hmac", dataSetEntries);
     }else if (strcmp(argv[2], "gmac") == 0){
-        publisher = GoosePublisher_create(&gooseCommParameters, interface, "gmac");
+        publisher = GoosePublisher_create(&gooseCommParameters, interface, "gmac", dataSetEntries);
     }else if (strcmp(argv[2], "blake2b") == 0){
-        publisher = GoosePublisher_create(&gooseCommParameters, interface, "blake2b");
+        publisher = GoosePublisher_create(&gooseCommParameters, interface, "blake2b", dataSetEntries);
     }else if (strcmp(argv[2], "blake2s") == 0){
-        publisher = GoosePublisher_create(&gooseCommParameters, interface, "blake2s");
+        publisher = GoosePublisher_create(&gooseCommParameters, interface, "blake2s", dataSetEntries);
     }else if (strcmp(argv[2], "ascon") == 0){
-        publisher = GoosePublisher_create(&gooseCommParameters, interface, "ascon");
+        publisher = GoosePublisher_create(&gooseCommParameters, interface, "ascon", dataSetEntries);
     }else{
-        publisher = GoosePublisher_create(&gooseCommParameters, interface, "none");
+        publisher = GoosePublisher_create(&gooseCommParameters, interface, "none", dataSetEntries);
     }
 
     if (publisher) {
@@ -98,7 +100,7 @@ main(int argc, char **argv)
 
         int i = 0;
 
-        for (i = 0; i < 1; i++) {
+        for (i = 0; i < 10; i++) {
             Thread_sleep(100);
 
             if (i != 3) {

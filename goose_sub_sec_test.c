@@ -15,6 +15,9 @@
 #include <stdio.h>
 #include <signal.h>
 
+#include <errno.h>   // for errno
+#include <limits.h>  // for INT_MAX, INT_MIN
+
 static int running = 1;
 
 static void
@@ -50,6 +53,8 @@ main(int argc, char** argv)
 {
     GooseReceiver receiver = GooseReceiver_create();
 
+    int dataSetEntries = 3; // TODO: Calculate in bytes for reporting purposes
+
     if (argc > 1) {
         printf("Set interface id: %s\n", argv[1]);
         GooseReceiver_setInterfaceId(receiver, argv[1]);
@@ -68,7 +73,25 @@ main(int argc, char** argv)
             GooseReceiver_setCryptoAlgo(receiver, "none");
         }
 
-        GooseReceiver_setLogFile(receiver);
+        errno = 0;
+        char *p;
+        long conv = strtol(argv[3], &p, 10);
+
+        // Check for errors: e.g., the string does not represent an integer
+        // or the integer is larger than int
+        if (errno != 0 || *p != '\0' || conv > INT_MAX || conv < INT_MIN) {
+            // Put here the handling of the error, like exiting the program with
+            // an error message
+            printf("Erroneous dataSetEntries parameter \n");
+            return 1;
+        } 
+        else {
+            // No error
+            dataSetEntries = conv;
+
+        }
+
+        GooseReceiver_setLogFile(receiver, dataSetEntries);
         
     }
     else {

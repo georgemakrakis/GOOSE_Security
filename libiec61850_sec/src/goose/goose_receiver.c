@@ -151,7 +151,7 @@ GooseReceiver_getCryptoAlgo(GooseReceiver self)
 }
 
 void 
-GooseReceiver_setLogFile(GooseReceiver self){
+GooseReceiver_setLogFile(GooseReceiver self, int dataSetEntries){
     // Get current timestamp for the filename
     time_t now;
     time(&now);
@@ -160,7 +160,7 @@ GooseReceiver_setLogFile(GooseReceiver self){
     strftime(timestamp, sizeof(timestamp), "%Y%m%d_%H%M%S", tm_info);
 
     // Create the filename with prefix and timestamp
-    snprintf(self->filename, sizeof(self->filename), "results/receiver_%s_%s.txt", GooseReceiver_getCryptoAlgo(self), timestamp);
+    snprintf(self->filename, sizeof(self->filename), "results/receiver_%s_%d_%s.txt", GooseReceiver_getCryptoAlgo(self), dataSetEntries, timestamp);
 }
 
 
