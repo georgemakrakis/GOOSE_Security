@@ -38,8 +38,8 @@ def run_process(program_command, program_type, wait_time):
 
 def main(algo="", entries="3"):
 
-    # wait_time = 30
-    wait_time = 1000
+    wait_time = 30
+    # wait_time = 1000
    
     for i in range(0, 1):
     # for i in range(0, 200):
@@ -55,15 +55,15 @@ def main(algo="", entries="3"):
         p1 = threading.Thread(target=run_process, args=(program_command, program_type, wait_time,))
 
         
-        # program_command = ["sudo", "python", "mininet/mininet_setup.py", algo, entries]
-        # program_type = "mininet"
-        # p2 = threading.Thread(target=run_process, args=(program_command, program_type, wait_time, ))
+        program_command = ["sudo", "python", "mininet/mininet_setup.py", algo, entries]
+        program_type = "mininet"
+        p2 = threading.Thread(target=run_process, args=(program_command, program_type, wait_time, ))
         
         p1.start()
         time.sleep(1)
-        # p2.start()
+        p2.start()
         p1.join(wait_time)
-        # p2.join(wait_time)
+        p2.join(wait_time)
 
         if handle_1:
             # print("handle_1 here terminated")
