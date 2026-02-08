@@ -125,7 +125,6 @@ GoosePublisher_setLogFile(GoosePublisher self, int dataSetEntries){
 
     // Create the filename with prefix and timestamp
     snprintf(self->filename, sizeof(self->filename), "results/publisher_%s_%d_%s.txt", GoosePublisher_getCryptoAlgo(self), dataSetEntries, timestamp);
-    printf("CREATING LOG FILE\n");
 }
 
 
@@ -452,11 +451,11 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
 
     /* Extension part */
 
-    printf("BUFFER is: \n");
-    for(int i = 16; i < bufPos + self->payloadStart; i++){
-        printf("%.2x", self->buffer[i]);
-    }
-    printf("\n");
+    // printf("BUFFER is: \n");
+    // for(int i = 16; i < bufPos + self->payloadStart; i++){
+    //     printf("%.2x", self->buffer[i]);
+    // }
+    // printf("\n");
 
     if (strncmp(GoosePublisher_getCryptoAlgo(self), "none", 4) == 0) {
         return bufPos;
@@ -541,11 +540,11 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
         return -1;
     }
 
-    printf("Message is: \n");
-    for(int i = 0; i < dataLength; i++){
-        printf("%.2x", message[i]);
-    }
-    printf(" for size %d \n", dataLength);
+    // printf("Message is: \n");
+    // for(int i = 0; i < dataLength; i++){
+    //     printf("%.2x", message[i]);
+    // }
+    // printf(" for size %d \n", dataLength);
 
     // Calculate hash based on algorithm
 
@@ -573,11 +572,11 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
 
     memmove(macOctetString, hash, mac_bytes_size);
 
-    printf("Hash is: ");
-    for(unsigned int i = 0; i < mac_bytes_size; i++){
-        printf("%.2x", hash[i]);
-    }
-    printf("\n");
+    // printf("Hash is: ");
+    // for(unsigned int i = 0; i < mac_bytes_size; i++){
+    //     printf("%.2x", hash[i]);
+    // }
+    // printf("\n");
     
 
     if (strncmp(GoosePublisher_getCryptoAlgo(self), "none", 4) != 0){
@@ -662,11 +661,11 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
 
     // printf("Extension len: %d \n", self->extensionLength);
     
-    printf("APDU:\n");
-    for(int32_t i = 0; i < bufPos; i++){
-        printf("%.2x", buffer[i]);
-    }
-    printf("\n");
+    // printf("APDU:\n");
+    // for(int32_t i = 0; i < bufPos; i++){
+    //     printf("%.2x", buffer[i]);
+    // }
+    // printf("\n");
 
     return bufPos;
 }
@@ -724,7 +723,7 @@ GoosePublisher_publish(GoosePublisher self, LinkedList dataSet)
     clock_gettime(CLOCK_MONOTONIC, &end);
     double time_spent = (end.tv_sec - start.tv_sec) * 1000.0;
     time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0;
-    printf("%s Time measured: %.8f milliseconds.\n", GoosePublisher_getCryptoAlgo(self), time_spent);
+    // printf("%s Time measured: %.8f milliseconds.\n", GoosePublisher_getCryptoAlgo(self), time_spent);
 
     // Save the result to the file
     FILE *file = fopen(self->filename, "a");

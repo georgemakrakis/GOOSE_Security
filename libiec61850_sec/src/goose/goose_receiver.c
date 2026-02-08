@@ -728,7 +728,7 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
 
         int bufPosExt = bufPos;
         int fullEnd = gooseLength + extensionLength;
-        printf("fullEnd %d\n", fullEnd);
+        // printf("fullEnd %d\n", fullEnd);
 
         while (bufPosExt < fullEnd) {
             int elementLength;
@@ -785,11 +785,11 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                 unsigned char extension[elementLength];
                 memcpy(extension, buffer + bufPosExt, elementLength);
 
-                printf("Extension is: \n");
-                for(int i = 0; i < elementLength; i++){
-                    printf("%.2x", extension[i]);
-                }
-                printf("\n");
+                // printf("Extension is: \n");
+                // for(int i = 0; i < elementLength; i++){
+                //     printf("%.2x", extension[i]);
+                // }
+                // printf("\n");
 
                 // Initialize libsodium if needed
                 const char *algo = GooseReceiver_getCryptoAlgo(self);
@@ -837,17 +837,17 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                     ascon_auth(message, dataLength, key, hash);
 
                     // Print message and hash for debugging (Ascon-specific)
-                    printf("ASCON Message is: \n");
-                    for(int i = 0; i < dataLength; i++){
-                        printf("%.2x", message[i]);
-                    }
-                    printf(" for size %d \n", dataLength);
+                    // printf("ASCON Message is: \n");
+                    // for(int i = 0; i < dataLength; i++){
+                    //     printf("%.2x", message[i]);
+                    // }
+                    // printf(" for size %d \n", dataLength);
 
-                    printf("Hash is: \n");
-                    for(unsigned int i = 0; i < CRYPTO_BYTES; i++){
-                        printf("%.2x", hash[i]);
-                    }
-                    printf("\n");
+                    // printf("Hash is: \n");
+                    // for(unsigned int i = 0; i < CRYPTO_BYTES; i++){
+                    //     printf("%.2x", hash[i]);
+                    // }
+                    // printf("\n");
                 }
 
                 // Verify the hash against the extension
@@ -1220,11 +1220,11 @@ parseGooseMessage(GooseReceiver self, uint8_t* buffer, int numbytes)
 
     if (subscriberFound){
         
-        printf("BUFFER is: \n");
-        for(int i = 12; i < bufPos + (apduLength - extensionLength); i++){
-            printf("%.2x", buffer[i]);
-        }
-        printf("\n");
+        // printf("BUFFER is: \n");
+        // for(int i = 12; i < bufPos + (apduLength - extensionLength); i++){
+        //     printf("%.2x", buffer[i]);
+        // }
+        // printf("\n");
         // printf("APDU len: %d\n", apduLength);
     
         parseGoosePayload(self, buffer + bufPos, apduLength, extensionPos, extensionLength);
@@ -1398,7 +1398,7 @@ GooseReceiver_tick(GooseReceiver self)
         clock_gettime(CLOCK_MONOTONIC, &end);
         double time_spent = (end.tv_sec - start.tv_sec) * 1000.0;
         time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0;
-        printf("%s Time measured: %.8f milliseconds.\n", GooseReceiver_getCryptoAlgo(self), time_spent);
+        // printf("%s Time measured: %.8f milliseconds.\n", GooseReceiver_getCryptoAlgo(self), time_spent);
 
         // Save the result to the file
         FILE *file = fopen(self->filename, "a");

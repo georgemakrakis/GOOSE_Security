@@ -63,21 +63,24 @@ def main(algo="hmac", entries=3):
     info("*** ARP cache for Generator:\n")
     print(h3.cmd("arp -n"))
 
-    time.sleep(10)
+    # TODO: remove, for debug only
+    # time.sleep(10)
 
+    # IED_1 and IED_2 start listening to UDP
+    h1.cmd(f"bash -c 'nc -u -l 192.168.1.2 5000' &")
+    h2.cmd(f"bash -c 'nc -u -l 192.168.1.3 5000' &")
+    
     # UDP Generator
     h3.cmd(f"bash -c '/home/mininet/goose_test_sec/udp_sender.py' &")
 
-    # # Subscriber
+    # GOOSE Subscriber
     h2.cmd(f"bash -c 'make clean && make' &")
-    h2.cmd(f"bash -c 'nc -u -l 192.168.1.3 5000' &")
     h2.cmd(f"bash -c '/home/mininet/goose_test_sec/goose_sub_sec_test IED_2-eth0 {algo} {entries}' &")
 
     time.sleep(1)
 
-    # Publisher
+    # GOOSE Publisher
     h1.cmd(f"bash -c 'make clean && make' &")
-    h2.cmd(f"bash -c 'nc -u -l 192.168.1.2 5000' &")
     h1.cmd(f"bash -c '/home/mininet/goose_test_sec/goose_pub_sec_test IED_1-eth0 {algo} {entries}' &")
     
     CLI(net)

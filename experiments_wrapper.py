@@ -36,61 +36,61 @@ def run_process(program_command, program_type, wait_time):
 
     return
 
-def main(algo="", entries="3"):
+def main(algos=[""], num_entries=["3"]):
 
     # wait_time = 30
-    wait_time = 1000
+    wait_time = 200
    
-    for i in range(0, 1):
-    # for i in range(0, 200):
-    # for i in range(0, 1000):
+    for algo in algos:
+        for entries in num_entries:
 
-        clear_mn = subprocess.run(["sudo", "mn", "-c"])
+            clear_mn = subprocess.run(["sudo", "mn", "-c"])
 
-        print(clear_mn.stdout)
-
-       
-        program_command = ["sudo", "ryu", "run" ,"--verbose", "mininet/simple_controller.py"]
-        program_type = "controller"
-        p1 = threading.Thread(target=run_process, args=(program_command, program_type, wait_time,))
+            print(clear_mn.stdout)
 
         
-        program_command = ["sudo", "python", "mininet/mininet_setup.py", algo, entries]
-        program_type = "mininet"
-        p2 = threading.Thread(target=run_process, args=(program_command, program_type, wait_time, ))
-        
-        p1.start()
-        time.sleep(1)
-        # p2.start()
-        p1.join(wait_time)
-        # p2.join(wait_time)
+            program_command = ["sudo", "ryu", "run" ,"--verbose", "mininet/simple_controller.py"]
+            program_type = "controller"
+            p1 = threading.Thread(target=run_process, args=(program_command, program_type, wait_time,))
 
-        if handle_1:
-            # print("handle_1 here terminated")
-            handle_1.terminate()
-            # os.kill(handle_1.pid, signal.SIGTERM)
-            print("handle_1 here terminated")
-            os.killpg(os.getpgid(handle_1.pid), signal.SIGKILL)
+            
+            program_command = ["sudo", "python", "mininet/mininet_setup.py", algo, entries]
+            program_type = "mininet"
+            p2 = threading.Thread(target=run_process, args=(program_command, program_type, wait_time, ))
+            
+            p1.start()
+            time.sleep(1)
+            p2.start()
+            p1.join(wait_time)
+            p2.join(wait_time)
 
-        
-        if handle_2:
-            handle_2.terminate()
-            print("handle_2 here terminated")
-            # os.killpg(os.getpgid(handle_2.pid), signal.SIGKILL)
+            if handle_1:
+                # print("handle_1 here terminated")
+                handle_1.terminate()
+                # os.kill(handle_1.pid, signal.SIGTERM)
+                print("handle_1 here terminated")
+                os.killpg(os.getpgid(handle_1.pid), signal.SIGKILL)
+
+            
+            if handle_2:
+                handle_2.terminate()
+                print("handle_2 here terminated")
+                # os.killpg(os.getpgid(handle_2.pid), signal.SIGKILL)
 
     return
 
 
 if __name__ == '__main__':
     
-    # algo="" # For the none option
-    algo="hmac"
-    # algo="gmac"
-    # algo="blake2b"
-    # algo="blake2s"
-    # algo="ascon"
+    # "" is for the none option
+    # algos = ["", "hmac", "gmac", "blake2b", "blake2s", "ascon"]
+    algos = ["hmac", "ascon"]
+    # algos = ["hmac"]
 
     # String as number since the GOOSE program will convert it to integer.
-    entries="3"
+    # num_entries = ["3", "4", "5", "6"]
+    num_entries = ["3", "4"]
+    # num_entries = ["3"]
 
-    main(algo=algo, entries=entries)
+    
+    main(algos=algos, num_entries=num_entries)
