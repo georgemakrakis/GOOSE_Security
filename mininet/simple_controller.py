@@ -36,6 +36,7 @@ class SimpleMininetApp(app_manager.RyuApp):
         known_hosts = [
             {"ip": "192.168.1.2", "mac": "00:00:00:00:00:02", "port": 1},
             {"ip": "192.168.1.3", "mac": "00:00:00:00:00:03", "port": 2},
+            {"ip": "192.168.1.4", "mac": "00:00:00:00:00:04", "port": 3},
         ]
 
         # Install bidirectional flows between all pairs of hosts

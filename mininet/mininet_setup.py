@@ -16,7 +16,9 @@ class simple_topo( Topo ):
 
         self.IEDs = {
             "IED_1": [],
-            "IED_2": []
+            "IED_2": [],
+            # To send UDP traffic to the other hosts/IEDs
+            "generator": []
         }
 
         IEDs_keys = list(self.IEDs.keys())
@@ -43,28 +45,41 @@ def main(algo="hmac", entries=3):
 
 
     # Pre-populate ARP caches
-    h1, h2 = net.get("IED_1", "IED_2")
+    h1, h2, h3 = net.get("IED_1", "IED_2", "generator")
 
     h1.setARP(ip="192.168.1.3", mac="00:00:00:00:00:03")
+    h1.setARP(ip="192.168.1.4", mac="00:00:00:00:00:04")
+
     h2.setARP(ip="192.168.1.2", mac="00:00:00:00:00:02")
+    h2.setARP(ip="192.168.1.4", mac="00:00:00:00:00:04")
+
+    h3.setARP(ip="192.168.1.2", mac="00:00:00:00:00:02")
+    h3.setARP(ip="192.168.1.3", mac="00:00:00:00:00:03")
 
     info("*** ARP cache for IED_1:\n")
     print(h1.cmd("arp -n"))
     info("*** ARP cache for IED_2:\n")
     print(h2.cmd("arp -n"))
-    
-    # Subscriber
-    h2.cmd(f"bash -c 'make clean && make' &")
-    h2.cmd(f"bash -c '/home/mininet/goose_test_sec/goose_sub_sec_test IED_2-eth0 {algo} {entries}' &")
+    info("*** ARP cache for Generator:\n")
+    print(h3.cmd("arp -n"))
 
     time.sleep(10)
 
+    # UDP Generator
+    h3.cmd(f"bash -c '/home/mininet/goose_test_sec/udp_sender.py' &")
+
+    # # Subscriber
+    h2.cmd(f"bash -c 'make clean && make' &")
+    h2.cmd(f"bash -c 'nc -u -l 192.168.1.3 5000' &")
+    h2.cmd(f"bash -c '/home/mininet/goose_test_sec/goose_sub_sec_test IED_2-eth0 {algo} {entries}' &")
+
+    time.sleep(1)
+
     # Publisher
     h1.cmd(f"bash -c 'make clean && make' &")
+    h2.cmd(f"bash -c 'nc -u -l 192.168.1.2 5000' &")
     h1.cmd(f"bash -c '/home/mininet/goose_test_sec/goose_pub_sec_test IED_1-eth0 {algo} {entries}' &")
     
-    print("************* DONE WITH GOOSE MESSAGES *************")
-
     CLI(net)
 
     # time.sleep(60)
