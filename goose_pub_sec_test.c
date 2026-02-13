@@ -100,7 +100,7 @@ main(int argc, char **argv)
 
         int i = 0;
 
-        for (i = 0; i < 101; i++) {
+        for (i = 0; i < 1001; i++) {
             Thread_sleep(500);
 
             if (i != 3) {
