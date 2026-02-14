@@ -27,8 +27,9 @@ def main(algos=[""], num_entries=["3"]) -> int:
         for entries in num_entries:
             for entity in entities:    
             
-                directory = "./results"
-                # pattern = "result_*_12345.txt" 
+                directory = "./results/"
+                # directory = "./results/2026-02-08"
+
                 pattern = f"{entity}_{algo}_{entries}_*.txt"
 
                 contents = read_files_by_pattern(directory, pattern)
@@ -45,8 +46,8 @@ def main(algos=[""], num_entries=["3"]) -> int:
     return 0
 
 if __name__ == '__main__':
-    # algos = ["none", "hmac", "gmac", "blake2b", "blake2s", "ascon"]
-    algos = ["none", "hmac", "gmac", "blake2b", "ascon"]
+    algos = ["none", "hmac", "gmac", "blake2b", "blake2s", "ascon"]
+    # algos = ["none", "hmac", "gmac", "blake2b", "ascon"]
     # algos = ["hmac", "ascon"]
     # algos = ["hmac"]
 

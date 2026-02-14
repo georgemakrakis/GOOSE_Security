@@ -82,13 +82,14 @@ def main(algos=[""], num_entries=["3"]):
 
 if __name__ == '__main__':
     
-    algos = ["none", "hmac", "gmac", "blake2b", "blake2s", "ascon"]
+    # algos = ["none", "hmac", "gmac", "blake2b", "blake2s", "ascon"]
+    algos = ["blake2s"]
     # algos = ["hmac", "ascon"]
     # algos = ["hmac"]
 
     # String as number since the GOOSE program will convert it to integer.
-    num_entries = ["3", "4", "5", "6"]
-    # num_entries = ["3", "4"]
+    # num_entries = ["3", "4", "5", "6"]
+    num_entries = ["4"]
     # num_entries = ["3"]
 
     

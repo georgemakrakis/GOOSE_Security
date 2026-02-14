@@ -7,7 +7,9 @@ PROJECT_BINARY_NAME_2 = goose_sub_sec_test
 PPROJECT_SOURCES_2 = goose_sub_sec_test.c
 
 BLAKE2s_FILE = blake2s-ref.c
-ASCON_MAC_PATH = /home/mininet/ascon-c/crypto_auth/asconmacv13/ref
+# ASCON_MAC_PATH = /home/mininet/ascon-c/crypto_auth/asconmacv13/ref/
+ASCON_MAC_PATH = /home/mininet/ascon-c/crypto_auth/asconmacv13/opt64/
+# ASCON_MAC_PATH = /home/mininet/ascon-c/crypto_auth/asconmacv13/armv6/
 ASCON_MAC_FILES = $(wildcard $(ASCON_MAC_PATH)/*.c)
 # ASCON_WRAPPER = ascon_wrapper.c
 
