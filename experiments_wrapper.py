@@ -39,7 +39,7 @@ def run_process(program_command, program_type, wait_time):
 def main(algos=[""], num_entries=["3"]):
 
     # wait_time = 30
-    wait_time = 200
+    wait_time = 300
    
     for algo in algos:
         for entries in num_entries:
@@ -48,11 +48,13 @@ def main(algos=[""], num_entries=["3"]):
 
             print(clear_mn.stdout)
 
+            time.sleep(1)
         
             program_command = ["sudo", "ryu", "run" ,"--verbose", "mininet/simple_controller.py"]
             program_type = "controller"
             p1 = threading.Thread(target=run_process, args=(program_command, program_type, wait_time,))
 
+            # TODO: here create the file that will be used to record the timestamp from the publisher and receiver in a CSV format for each message.
             
             program_command = ["sudo", "python", "mininet/mininet_setup.py", algo, entries]
             program_type = "mininet"
@@ -76,20 +78,21 @@ def main(algos=[""], num_entries=["3"]):
                 handle_2.terminate()
                 print("handle_2 here terminated")
                 # os.killpg(os.getpgid(handle_2.pid), signal.SIGKILL)
-
+            
+            time.sleep(1)
     return
 
 
 if __name__ == '__main__':
     
     # algos = ["none", "hmac", "gmac", "blake2b", "blake2s", "ascon"]
-    algos = ["blake2s"]
-    # algos = ["hmac", "ascon"]
-    # algos = ["hmac"]
+    # algos = ["ascon"]
+    # algos = ["blake2b", "blake2s"]
+    algos = ["blake2b"]
 
     # String as number since the GOOSE program will convert it to integer.
     # num_entries = ["3", "4", "5", "6"]
-    num_entries = ["4"]
+    num_entries = ["6"]
     # num_entries = ["3"]
 
     

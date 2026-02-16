@@ -160,7 +160,15 @@ GooseReceiver_setLogFile(GooseReceiver self, int dataSetEntries){
     strftime(timestamp, sizeof(timestamp), "%Y%m%d_%H%M%S", tm_info);
 
     // Create the filename with prefix and timestamp
-    snprintf(self->filename, sizeof(self->filename), "results/receiver_%s_%d_%s.txt", GooseReceiver_getCryptoAlgo(self), dataSetEntries, timestamp);
+    snprintf(self->filename, sizeof(self->filename), "results/receiver_%s_%d_%s.csv", GooseReceiver_getCryptoAlgo(self), dataSetEntries, timestamp);
+
+    FILE *file = fopen(self->filename, "a");
+    if (file == NULL) {
+        perror("Error opening file");
+    } else {
+        fprintf(file, "processing_time_msec,timestamp_receiver_usec_epoch\n");
+        fclose(file);
+    }
 }
 
 
@@ -1400,14 +1408,21 @@ GooseReceiver_tick(GooseReceiver self)
         time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0;
         // printf("%s Time measured: %.8f milliseconds.\n", GooseReceiver_getCryptoAlgo(self), time_spent);
 
+        // For timestamp
+        struct timespec ts_receive;
+        clock_gettime(CLOCK_REALTIME, &ts_receive);
+        // Absolute microseconds since epoch
+        long long t_us = (long long)ts_receive.tv_sec * 1000000LL + ts_receive.tv_nsec / 1000;
+
         // Save the result to the file
         FILE *file = fopen(self->filename, "a");
         if (file == NULL) {
             perror("Error opening file");
-            return 1;
+        } else {
+            fprintf(file, "%.8f,%lld\n", time_spent, t_us);
+            fclose(file);
         }
-        fprintf(file, "%.8f\n", time_spent);
-        fclose(file);
+
 
         return true;
     }

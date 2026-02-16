@@ -100,19 +100,13 @@ main(int argc, char **argv)
 
         int i = 0;
 
-        for (i = 0; i < 1001; i++) {
+        // for (i = 0; i < 1000; i++) {
+        for (i = 0; i < 3; i++) {
             Thread_sleep(500);
 
-            if (i != 3) {
-                if (GoosePublisher_publish(publisher, dataSetValues) == -1) {
-                    printf("Error sending message!\n");
-                }
+             if (GoosePublisher_publish(publisher, dataSetValues) == -1) {
+                printf("Error sending message!\n");
             }
-            // else {
-            //     /* now change dataset to send an invalid GOOSE message */
-            //     LinkedList_add(dataSetValues, MmsValue_newBoolean(true));
-            //     GoosePublisher_publish(publisher, dataSetValues);
-            // }
         }
 
         GoosePublisher_destroy(publisher);

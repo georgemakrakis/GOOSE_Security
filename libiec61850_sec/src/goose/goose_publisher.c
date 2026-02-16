@@ -124,7 +124,15 @@ GoosePublisher_setLogFile(GoosePublisher self, int dataSetEntries){
     strftime(timestamp, sizeof(timestamp), "%Y%m%d_%H%M%S", tm_info);
 
     // Create the filename with prefix and timestamp
-    snprintf(self->filename, sizeof(self->filename), "results/publisher_%s_%d_%s.txt", GoosePublisher_getCryptoAlgo(self), dataSetEntries, timestamp);
+    snprintf(self->filename, sizeof(self->filename), "results/publisher_%s_%d_%s.csv", GoosePublisher_getCryptoAlgo(self), dataSetEntries, timestamp);
+
+    FILE *file = fopen(self->filename, "a");
+    if (file == NULL) {
+        perror("Error opening file");
+    } else {
+        fprintf(file, "generation_time_msec,timestamp_publisher_usec_epoch\n");
+        fclose(file);
+    }
 }
 
 
@@ -724,13 +732,19 @@ GoosePublisher_publish(GoosePublisher self, LinkedList dataSet)
     double time_spent = (end.tv_sec - start.tv_sec) * 1000.0;
     time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0;
     // printf("%s Time measured: %.8f milliseconds.\n", GoosePublisher_getCryptoAlgo(self), time_spent);
+    
+    // For timestamp
+    struct timespec ts_send;
+    clock_gettime(CLOCK_REALTIME, &ts_send);
+    // Absolute microseconds since epoch
+    long long t_us = (long long)ts_send.tv_sec * 1000000LL + ts_send.tv_nsec / 1000;
 
     // Save the result to the file
     FILE *file = fopen(self->filename, "a");
     if (file == NULL) {
         perror("Error opening file");
     } else {
-        fprintf(file, "%.8f\n", time_spent);
+        fprintf(file, "%.8f,%lld\n", time_spent, t_us);
         fclose(file);
     }
 

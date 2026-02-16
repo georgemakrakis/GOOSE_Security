@@ -150,7 +150,7 @@ $(shell mkdir -p $(LIB_OBJS_DIR))
 LIB_OBJS = $(call src_to,.o,$(LIB_SOURCES))
 
 CFLAGS += -std=gnu99
-# CFLAGS += -march=native -O3  # CPU architecture and optimization flags (mainly for ASCON)
+CFLAGS += -march=native -O3  # CPU architecture and optimization flags (mainly for ASCON)
 # CFLAGS += -march=armv7-a -O3
 CFLAGS += -Wno-error=format 
 CFLAGS += -Wstrict-prototypes
