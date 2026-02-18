@@ -100,8 +100,8 @@ main(int argc, char **argv)
 
         int i = 0;
 
-        // for (i = 0; i < 1000; i++) {
-        for (i = 0; i < 3; i++) {
+        for (i = 0; i < 1000; i++) {
+        // for (i = 0; i < 3; i++) {
             Thread_sleep(500);
 
              if (GoosePublisher_publish(publisher, dataSetValues) == -1) {

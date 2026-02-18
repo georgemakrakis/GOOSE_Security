@@ -786,7 +786,8 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                 // printf("Crypto Algo %s\n", GooseReceiver_getCryptoAlgo(self));
                 
                 unsigned char *message = self->buffer + 12;
-                int dataLength = bufPos + (apduLength - extensionLength) + 7;
+                // int dataLength = bufPos + (apduLength - extensionLength) + 7;
+                int dataLength = bufPos + (apduLength - elementLength - 2) + 7; // -2 for the TL
                 unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
 
                 // Copy extension from buffer
@@ -861,7 +862,7 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                 // Verify the hash against the extension
                 if (strncmp(extension, hash, mac_bytes_size) != 0) {
                     printf("Verification not successful, please abort...\n");
-                }        
+                }
 
                 // Clean up if using Ascon
                 if (strncmp(algo, "ascon", 5) == 0) {
@@ -1177,7 +1178,7 @@ parseGooseMessage(GooseReceiver self, uint8_t* buffer, int numbytes)
     int extensionLength = reserved_1;
     // printf("Extension len: %d\n", extensionLength);
 
-    /* skip reserved 2 fields */
+    /* skip reserved_2 fields */
     bufPos += 2;
 
     int apduLength = length - 8;

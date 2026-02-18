@@ -470,126 +470,25 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
     }
 
     /* Extension part */
-
-    /* Do the MAC first*/
-
-    // printf("Crypto Algo %s\n", GoosePublisher_getCryptoAlgo(self));
-    
-    unsigned char *hash = NULL;
-    uint8_t *macOctetString = NULL;
-    unsigned char nonce[crypto_aead_aes256gcm_NPUBBYTES];
-    uint32_t mac_bytes_size = 0;
-    int lengthIndex = self->lengthField;
-    unsigned char *message = self->buffer + 16;
-    int dataLength = bufPos + self->payloadStart - 16;
-    unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
-
-    // Set up common fields
-    int extensionLength;
-    int totalLengthOffset;
-    const char *algo = GoosePublisher_getCryptoAlgo(self);
-
-    // Determine algorithm-specific parameters
-    if (strncmp(algo, "hmac", 4) == 0) {
-        if (sodium_init() == -1) {
-            return 1;
-        }
-        extensionLength = 54;
-        totalLengthOffset = 2;
-        mac_bytes_size = crypto_auth_hmacsha256_BYTES;
-    }else if (strncmp(algo, "gmac", 4) == 0) {
-        if (sodium_init() == -1) {
-            return 1;
-        }
-
-        extensionLength = 52; // 38 + 12 for the IV
-        totalLengthOffset = 2;
-        mac_bytes_size = crypto_aead_aes256gcm_ABYTES;
-
-        randombytes_buf(nonce, sizeof nonce);
-
-    }else if (strncmp(algo, "blake2b", 7) == 0) {
-        if (sodium_init() == -1) {
-            return 1;
-        }
-        extensionLength = 54;
-        totalLengthOffset = 2;
-        mac_bytes_size = crypto_generichash_BYTES;
-    } else if (strncmp(algo, "blake2s", 7) == 0) {
-        extensionLength = 54;
-        totalLengthOffset = 2;
-        mac_bytes_size = BLAKE2S_OUTBYTES;
-    } else if (strncmp(algo, "ascon", 5) == 0) {
-        extensionLength = 38;
-        totalLengthOffset = 2;
-        mac_bytes_size = CRYPTO_BYTES;
-    }
-
-    // printf("APDU len: %d\n", bufPos);
-    // printf("Ext len: %d\n", extensionLength);
-    // printf("Offset len: %d\n", totalLengthOffset);
-
-    // Set length + extension (including MAC) for calculation of MAC
-    self->payloadLength = bufPos + extensionLength + totalLengthOffset;
-
-    // Update buffer fields
-    size_t gooseLength = self->payloadLength + 8;
-    self->buffer[lengthIndex] = gooseLength / 256;
-    self->buffer[lengthIndex + 1] = gooseLength & 0xff;
-    self->buffer[lengthIndex + 2] = 0x00;
-    self->buffer[lengthIndex + 3] = extensionLength + totalLengthOffset;
-
-    // Allocate memory for hash and MAC
-    hash = (unsigned char *)malloc(mac_bytes_size);
-    macOctetString = (uint8_t *)malloc(mac_bytes_size);
-    if (!hash || !macOctetString) {
-        free(hash);
-        free(macOctetString);
-        return -1;
-    }
-
-    // printf("Message is: \n");
-    // for(int i = 0; i < dataLength; i++){
-    //     printf("%.2x", message[i]);
-    // }
-    // printf(" for size %d \n", dataLength);
-
-    // Calculate hash based on algorithm
-
-    if (strncmp(algo, "hmac", 4) == 0) {
-        crypto_auth_hmacsha256(hash, message, dataLength, key);
-    } else if (strncmp(algo, "gmac", 4) == 0) {
-        if (crypto_aead_aes256gcm_is_available() == 0) {
-            printf("AES GMAC NOT SUPPORTED \n");
-        }
-
-        unsigned char ciphertext[dataLength];
-
-        crypto_aead_aes256gcm_encrypt_detached(
-            ciphertext, hash, NULL,
-            message, dataLength,
-            NULL, 0,
-            NULL, nonce, key);   
-    } else if (strncmp(algo, "blake2b", 7) == 0) {
-        crypto_generichash(hash, crypto_generichash_BYTES, message, dataLength, key, sizeof(key));
-    } else if (strncmp(algo, "blake2s", 7) == 0) {
-        blake2s(hash, BLAKE2S_OUTBYTES, message, dataLength, key, BLAKE2S_KEYBYTES);
-    } else if (strncmp(algo, "ascon", 5) == 0) {
-        ascon_auth(message, dataLength, key, hash);
-    }
-
-    memmove(macOctetString, hash, mac_bytes_size);
-
-    // printf("Hash is: ");
-    // for(unsigned int i = 0; i < mac_bytes_size; i++){
-    //     printf("%.2x", hash[i]);
-    // }
-    // printf("\n");
     
 
     if (strncmp(GoosePublisher_getCryptoAlgo(self), "none", 4) != 0){
         // Have the length up to this point to then calculate the "Extension" one
         int32_t pdu_bufPos = bufPos;
+
+        unsigned char *hash = NULL;
+        uint8_t *macOctetString = NULL;
+        unsigned char nonce[crypto_aead_aes256gcm_NPUBBYTES];
+        uint32_t mac_bytes_size = 0;
+        int lengthIndex = self->lengthField;
+        // unsigned char *message = self->buffer + 16;
+        // int dataLength = bufPos + self->payloadStart - 16;
+        unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
+
+        // Set up common fields
+        int extensionLength = 0;
+        int totalLengthOffset = 0;
+        const char *algo = GoosePublisher_getCryptoAlgo(self);
 
         /* Encode Sequence Len*/
         // NOTE: I leave them static for now, these need to be calculated as:
@@ -615,31 +514,58 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
         uint8_t version = 1;
         bufPos = BerEncoder_encodeUInt32WithTL(0x8b, version, buffer, bufPos);
 
-        // TODO: unsigned integer value
+        
         /* Encode Time of Current Key (sec)*/
-        // int max_size = 4;
-        // unsigned char * timeCurrentKey = (unsigned char *) "1111";
-        // uint8_t timeCurrentKeyOctetString[max_size];
-        // memmove(timeCurrentKeyOctetString, timeCurrentKey, max_size);
-        // bufPos = BerEncoder_encodeOctetString(0x8c, timeCurrentKeyOctetString, max_size, buffer, bufPos);
-
         time_t seconds_since_epoch = time(NULL);
         unsigned long timeCurrentKey = (unsigned long)seconds_since_epoch;
         bufPos = BerEncoder_encodeUInt32WithTL(0x8c, timeCurrentKey, buffer, bufPos);
 
 
         /* Encode Time of Next Key (sec)*/
-        // TODO: signed integer value. 1 or 2 bytes? The 2 papers mention both. need the standard
-        // max_size = 1;
-        // unsigned char * timeNextKey = (unsigned char *) "0";
-        // uint8_t timeNextKeyOctetString[max_size];
-        // memmove(timeNextKeyOctetString, timeNextKey, max_size);
-        // bufPos = BerEncoder_encodeOctetString(0x8d, timeNextKeyOctetString, max_size, buffer, bufPos);
-
         int timeNextKey = 0;
         bufPos = BerEncoder_encodeUInt32WithTL(0x8d, timeNextKey, buffer, bufPos);
 
         /* Encode Initialization Vector (if applicable - 16 octets)*/
+
+        /* Do the MAC first*/
+
+        // printf("Crypto Algo %s\n", GoosePublisher_getCryptoAlgo(self));
+
+        // Determine algorithm-specific parameters
+        if (strncmp(algo, "hmac", 4) == 0) {
+            if (sodium_init() == -1) {
+                return 1;
+            }
+            extensionLength = 54;
+            totalLengthOffset = 2;
+            mac_bytes_size = crypto_auth_hmacsha256_BYTES;
+        }else if (strncmp(algo, "gmac", 4) == 0) {
+            if (sodium_init() == -1) {
+                return 1;
+            }
+
+            extensionLength = 52; // 38 + 12 for the IV
+            totalLengthOffset = 2;
+            mac_bytes_size = crypto_aead_aes256gcm_ABYTES;
+
+            randombytes_buf(nonce, sizeof nonce);
+
+        }else if (strncmp(algo, "blake2b", 7) == 0) {
+            if (sodium_init() == -1) {
+                return 1;
+            }
+            extensionLength = 54;
+            totalLengthOffset = 2;
+            mac_bytes_size = crypto_generichash_BYTES;
+        } else if (strncmp(algo, "blake2s", 7) == 0) {
+            extensionLength = 54;
+            totalLengthOffset = 2;
+            mac_bytes_size = BLAKE2S_OUTBYTES;
+        } else if (strncmp(algo, "ascon", 5) == 0) {
+            extensionLength = 38;
+            totalLengthOffset = 2;
+            mac_bytes_size = CRYPTO_BYTES;
+        }
 
         if (strncmp(algo, "gmac", 4) == 0) {            
             // printf("Nonce is: ");
@@ -659,12 +585,79 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
         bufPos = BerEncoder_encodeOctetString(0x8e, keyIDOctetString, max_size, buffer, bufPos);
         
         // printf("Buffer pos: %d \n", bufPos);
+
+        // printf("APDU len: %d\n", bufPos);
+        // printf("Ext len: %d\n", extensionLength);
+        // printf("Offset len: %d\n", totalLengthOffset);
+
+        // Set length + extension (including MAC) for calculation of MAC
+        // self->payloadLength = bufPos + extensionLength + totalLengthOffset;
+        self->payloadLength = pdu_bufPos + extensionLength + totalLengthOffset;
+
+        // Update buffer fields
+        size_t gooseLength = self->payloadLength + 8;
+        self->buffer[lengthIndex] = gooseLength / 256;
+        self->buffer[lengthIndex + 1] = gooseLength & 0xff;
+        self->buffer[lengthIndex + 2] = 0x00;
+        self->buffer[lengthIndex + 3] = extensionLength + totalLengthOffset;
+
+        unsigned char *message = self->buffer + 16;
+        int dataLength = bufPos + self->payloadStart - 16;
+
+        // Allocate memory for hash and MAC
+        hash = (unsigned char *)malloc(mac_bytes_size);
+        macOctetString = (uint8_t *)malloc(mac_bytes_size);
+        if (!hash || !macOctetString) {
+            free(hash);
+            free(macOctetString);
+            return -1;
+        }
+
+        // printf("Message is: \n");
+        // for(int i = 0; i < dataLength; i++){
+        //     printf("%.2x", message[i]);
+        // }
+        // printf(" for size %d \n", dataLength);
+
+        // Calculate hash based on algorithm
+
+        if (strncmp(algo, "hmac", 4) == 0) {
+            crypto_auth_hmacsha256(hash, message, dataLength, key);
+        } else if (strncmp(algo, "gmac", 4) == 0) {
+            if (crypto_aead_aes256gcm_is_available() == 0) {
+                printf("AES GMAC NOT SUPPORTED \n");
+            }
+
+            unsigned char ciphertext[dataLength];
+
+            crypto_aead_aes256gcm_encrypt_detached(
+                ciphertext, hash, NULL,
+                message, dataLength,
+                NULL, 0,
+                NULL, nonce, key);   
+        } else if (strncmp(algo, "blake2b", 7) == 0) {
+            crypto_generichash(hash, crypto_generichash_BYTES, message, dataLength, key, sizeof(key));
+        } else if (strncmp(algo, "blake2s", 7) == 0) {
+            blake2s(hash, BLAKE2S_OUTBYTES, message, dataLength, key, BLAKE2S_KEYBYTES);
+        } else if (strncmp(algo, "ascon", 5) == 0) {
+            ascon_auth(message, dataLength, key, hash);
+        }
+
+        memmove(macOctetString, hash, mac_bytes_size);
+
+        // printf("Hash is: ");
+        // for(unsigned int i = 0; i < mac_bytes_size; i++){
+        //     printf("%.2x", hash[i]);
+        // }
+        // printf("\n");
         
         /* Encode MAC */
 
         bufPos = BerEncoder_encodeOctetString(0x8f, macOctetString, mac_bytes_size, buffer, bufPos); 
         
         self->extensionLength = bufPos - pdu_bufPos;
+        // printf("Compare extenion lengths: %d vs %d", (bufPos - pdu_bufPos), extensionLength);
+        // self->extensionLength = extensionLength + totalLengthOffset;
     }
 
     // printf("Extension len: %d \n", self->extensionLength);

@@ -17,6 +17,9 @@ def read_files_by_pattern(directory, pattern, encoding='utf-8'):
             headings = next(reader)
             # TODO: shall that be a dictionary instead of tuple?
             file_contents = [ (float(row[0]), int(row[1])) for row in reader]
+            if len(file_contents) != 1000:
+                print (f"Issue with length of data in {file_path}")
+                return []
             # for row in reader:
             #     print(row)
 
@@ -37,8 +40,8 @@ def main(algos=[""], num_entries=["3"]) -> int:
             timestamps_receiver = []
             for entity in entities:    
             
-                directory = "./results/"
-                # directory = "./results/2026-02-15/"
+                # directory = "./results/"
+                directory = "./results/2026-02-16/"
 
                 pattern = f"{entity}_{algo}_{entries}_*.csv"
 
@@ -69,15 +72,15 @@ def main(algos=[""], num_entries=["3"]) -> int:
     return 0
 
 if __name__ == '__main__':
-    # algos = ["none", "hmac", "gmac", "blake2b", "blake2s", "ascon"]
+    algos = ["none", "hmac", "gmac", "blake2b", "blake2s", "ascon"]
     # algos = ["none", "hmac", "gmac", "blake2b", "ascon"]
     # algos = ["hmac", "ascon"]
-    algos = ["ascon"]
+    # algos = ["ascon"]
 
     # String as number since the GOOSE program will convert it to integer.
-    # num_entries = ["3", "4", "5", "6"]
+    num_entries = ["3", "4", "5", "6"]
     # num_entries = ["3", "4"]
-    num_entries = ["3"]
+    # num_entries = ["3"]
 
     
     main(algos=algos, num_entries=num_entries)
