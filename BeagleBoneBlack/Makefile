@@ -35,9 +35,11 @@ $(LIBSODIUM)/usr/local/lib/libsodium.a \
 -lpthread
 
 TARGET1 = goose_publish_sender
+
 TARGET2 = goose_subscribe_receiver
 
 SRCS1 = goose_publish_sender.c
+
 SRCS2 = goose_subscribe_receiver.c
 
 
