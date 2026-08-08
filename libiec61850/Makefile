@@ -7,7 +7,7 @@ RANLIB = $(CROSS_COMPILE)ranlib
 
 ifeq ($(TARGET), LINUX)
 SODIUM_DIR = crypto/libsodium-x86/usr/local
-else ifeq ($(UNAME), LINUX-ARM)
+else ifeq ($(TARGET), LINUX-ARM)
 SODIUM_DIR = crypto/libsodium-arm/usr/local
 endif
 

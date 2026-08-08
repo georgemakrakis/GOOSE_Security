@@ -1,7 +1,7 @@
 CC = arm-linux-gnueabihf-gcc
 
 LIBIEC = ../libiec61850
-LIBSODIUM = ../libsodium-arm
+LIBSODIUM = $(LIBIEC)/crypto/libsodium-arm
 
 INCLUDES = \
 -I$(LIBIEC)/config \
@@ -34,12 +34,10 @@ $(LIBIEC)/build-arm/libiec61850.a \
 $(LIBSODIUM)/usr/local/lib/libsodium.a \
 -lpthread
 
-TARGET1 = goose_publish_sender
-
-TARGET2 = goose_subscribe_receiver
+TARGET1 = goose_publish_sender.o
+TARGET2 = goose_subscribe_receiver.o
 
 SRCS1 = goose_publish_sender.c
-
 SRCS2 = goose_subscribe_receiver.c
 
 

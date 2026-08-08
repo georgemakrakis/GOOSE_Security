@@ -66,8 +66,8 @@ main(int argc, char **argv)
     gooseCommParameters.dstAddress[3] = 0x01;
     gooseCommParameters.dstAddress[4] = 0x00;
     gooseCommParameters.dstAddress[5] = 0x01;
-    gooseCommParameters.vlanId = 0;
-    gooseCommParameters.vlanPriority = 4;
+    // gooseCommParameters.vlanId = 0;
+    // gooseCommParameters.vlanPriority = 4;
 
     /*
      * Create a new GOOSE publisher instance. As the second parameter the interface
@@ -77,22 +77,26 @@ main(int argc, char **argv)
      */
     // GoosePublisher publisher = GoosePublisher_create(&gooseCommParameters, interface, "");
     GoosePublisher publisher = NULL;
+    int useVlanTag=0;
 
     if (strcmp(argv[2], "hmac") == 0){
-        publisher = GoosePublisher_create(&gooseCommParameters, interface, "hmac", dataSetEntries);
+        // publisher = GoosePublisher_create(&gooseCommParameters, interface, "hmac", dataSetEntries);
+        publisher = GoosePublisher_createEx(&gooseCommParameters, interface, useVlanTag,"hmac", dataSetEntries);
     }else if (strcmp(argv[2], "gmac") == 0){
-        publisher = GoosePublisher_create(&gooseCommParameters, interface, "gmac", dataSetEntries);
+        // publisher = GoosePublisher_create(&gooseCommParameters, interface, "gmac", dataSetEntries);
+        publisher = GoosePublisher_createEx(&gooseCommParameters, interface, useVlanTag, "gmac", dataSetEntries);
     }else if (strcmp(argv[2], "blake2b") == 0){
-        publisher = GoosePublisher_create(&gooseCommParameters, interface, "blake2b", dataSetEntries);
-        // publisher = GoosePublisher_create(&gooseCommParameters, interface, "none", dataSetEntries);
+        // publisher = GoosePublisher_create(&gooseCommParameters, interface, "blake2b", dataSetEntries);
+        publisher = GoosePublisher_createEx(&gooseCommParameters, interface, useVlanTag, "blake2b", dataSetEntries);
     }else if (strcmp(argv[2], "blake2s") == 0){
-        publisher = GoosePublisher_create(&gooseCommParameters, interface, "blake2s", dataSetEntries);
-        // publisher = GoosePublisher_create(&gooseCommParameters, interface, "none", dataSetEntries);
+        // publisher = GoosePublisher_create(&gooseCommParameters, interface, "blake2s", dataSetEntries);
+        publisher = GoosePublisher_createEx(&gooseCommParameters, interface, useVlanTag, "blake2s", dataSetEntries);
     }else if (strcmp(argv[2], "ascon") == 0){
-        publisher = GoosePublisher_create(&gooseCommParameters, interface, "ascon", dataSetEntries);
-        // publisher = GoosePublisher_create(&gooseCommParameters, interface, "none", dataSetEntries);
+        // publisher = GoosePublisher_create(&gooseCommParameters, interface, "ascon", dataSetEntries);
+        publisher = GoosePublisher_createEx(&gooseCommParameters, interface, useVlanTag, "ascon", dataSetEntries);
     }else{
-        publisher = GoosePublisher_create(&gooseCommParameters, interface, "none", dataSetEntries);
+        // publisher = GoosePublisher_create(&gooseCommParameters, interface, "none", dataSetEntries);
+        publisher = GoosePublisher_createEx(&gooseCommParameters, interface, useVlanTag, "none", dataSetEntries);
     }
 
     if (publisher) {
@@ -104,7 +108,7 @@ main(int argc, char **argv)
         int i = 0;
 
         // for (i = 0; i < 1000; i++) {
-        for (i = 0; i < 3; i++) {
+        for (i = 0; i < 1; i++) {
             Thread_sleep(500);
 
              if (GoosePublisher_publish(publisher, dataSetValues) == -1) {

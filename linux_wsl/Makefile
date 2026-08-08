@@ -34,8 +34,8 @@ $(LIBIEC)/build/libiec61850.a \
 $(LIBSODIUM)/usr/local/lib/libsodium.a \
 -lpthread
 
-TARGET1 = goose_publish_sender_linux
-TARGET2 = goose_subscribe_receiver_linux
+TARGET1 = goose_publish_sender_linux.o
+TARGET2 = goose_subscribe_receiver_linux.o
 
 SRCS1 = goose_publish_sender_linux.c
 SRCS2 = goose_subscribe_receiver_linux.c

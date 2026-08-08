@@ -786,9 +786,9 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                 
                 // printf("Crypto Algo %s\n", GooseReceiver_getCryptoAlgo(self));
                 
-                unsigned char *message = self->buffer + 12;
+                unsigned char *message = self->buffer + 16;
                 // int dataLength = bufPos + (apduLength - extensionLength) + 7;
-                int dataLength = bufPos + (apduLength - elementLength - 2) + 7; // -2 for the TL
+                int dataLength = bufPos + (apduLength - elementLength - 2) + 3; // -2 for the TL
                 unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
 
                 // Copy extension from buffer
@@ -849,7 +849,7 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                     // unsigned char hash[CRYPTO_AUTH_BYTES];
                     crypto_auth(hash, message, dataLength, key);
 
-                    printf("AAAAAAAAAAAAAA \n");
+                    // printf("AAAAAAAAAAAAAA \n");
 
                     if(crypto_auth_verify(hash, message, dataLength, key) == 0) {
                         printf("ASCON MAC verification SUCCESS\n");
@@ -876,6 +876,24 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                 if (strncmp(extension, hash, mac_bytes_size) != 0) {
                     printf("Verification not successful, please abort...\n");
                 }
+
+                // printf("Message is: \n");
+                // for(int i = 0; i < dataLength; i++){
+                //     printf("%.2x", message[i]);
+                // }
+                // printf(" for size %d \n", dataLength);
+
+                // printf("EXTENSION: \n");
+                // for(int i=0; i<mac_bytes_size; i++){
+                //     printf("%.2x", extension[i]);
+                // }
+                // printf("\n");
+
+                // printf("HASH: \n");
+                // for(int i=0; i<mac_bytes_size; i++){
+                //     printf("%.2x", hash[i]);
+                // }
+                // printf("\n");
 
                 // Clean up if using Ascon
                 if (strncmp(algo, "ascon", 5) == 0) {
@@ -1158,15 +1176,12 @@ parseGooseMessage(GooseReceiver self, uint8_t* buffer, int numbytes)
         headerLength += 4;
     }
 
-    // printf("vlanSet %d\n", vlanSet);
-    // printf("ETHER_TYPE %.2x%.2x\n", buffer[bufPos++], buffer[bufPos++]);
-
     /* check for GOOSE Ethertype */
     if (buffer[bufPos++] != 0x88)
         return;
     if (buffer[bufPos++] != 0xb8)
         return;
-    
+
     uint8_t srcMac[6];
     memcpy(srcMac,&buffer[6],6);
 
@@ -1201,7 +1216,7 @@ parseGooseMessage(GooseReceiver self, uint8_t* buffer, int numbytes)
 
     int extensionPos = length - extensionLength;
 
-    // printf("extensionPos: %d", extensionPos);
+    // printf("extensionPos: %d \n", extensionPos);
 
     if (numbytes < length + headerLength) {
         if (DEBUG_GOOSE_SUBSCRIBER)
@@ -1217,6 +1232,8 @@ parseGooseMessage(GooseReceiver self, uint8_t* buffer, int numbytes)
         printf("GOOSE_SUBSCRIBER:   LENGTH: %u\n", length);
         printf("GOOSE_SUBSCRIBER:   APDU length: %i\n", apduLength);
     }
+
+    // printf("Checking Elements... \n");
 
     /* check if there is an interested subscriber */
     LinkedList element = LinkedList_getNext(self->subscriberList);
@@ -1256,6 +1273,7 @@ parseGooseMessage(GooseReceiver self, uint8_t* buffer, int numbytes)
         // printf("subscriberFound \n");
     
         parseGoosePayload(self, buffer + bufPos, apduLength, extensionPos, extensionLength);
+        // printf("PAYLOAD PARSED \n");
     }
     else {
         if (DEBUG_GOOSE_SUBSCRIBER)
@@ -1272,7 +1290,7 @@ gooseReceiverLoop(void *threadParameter)
     GooseReceiver self = (GooseReceiver) threadParameter;
     EthernetHandleSet handleSet = EthernetHandleSet_new();
     EthernetHandleSet_addSocket(handleSet, self->ethSocket);
-    printf("INSIDE RECEIVER LOOP \n");
+    // printf("INSIDE RECEIVER LOOP \n");
     if (self->running) {
 
         while (self->running) {
@@ -1306,14 +1324,12 @@ GooseReceiver_start(GooseReceiver self)
 {
 #if (CONFIG_MMS_THREADLESS_STACK == 0)
     if (GooseReceiver_startThreadless(self)) {
-        printf("Threadless creating... \n");
         self->thread = Thread_create((ThreadExecutionFunction) gooseReceiverLoop, (void*) self, false);
 
         if (self->thread != NULL) {
             if (DEBUG_GOOSE_SUBSCRIBER)
                 printf("GOOSE_SUBSCRIBER: GOOSE receiver started for interface %s\n", self->interfaceId);
 
-            printf("Thread starting... \n");
             Thread_start(self->thread);
         }
         else {
@@ -1418,7 +1434,6 @@ GooseReceiver_stopThreadless(GooseReceiver self)
 bool
 GooseReceiver_tick(GooseReceiver self)
 {   
-    printf("TICK AAAAAAA \n");
     // Start measuring time
     struct timespec start, end;
     clock_gettime(CLOCK_MONOTONIC, &start); // Start time
@@ -1433,7 +1448,7 @@ GooseReceiver_tick(GooseReceiver self)
         double time_spent = (end.tv_sec - start.tv_sec) * 1000.0;
         time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0;
         // printf("%s Time measured: %.8f milliseconds.\n", GooseReceiver_getCryptoAlgo(self), time_spent);
-
+        
         // For timestamp
         struct timespec ts_receive;
         clock_gettime(CLOCK_REALTIME, &ts_receive);
