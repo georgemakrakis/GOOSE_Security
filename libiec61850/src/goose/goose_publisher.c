@@ -34,7 +34,14 @@
 #include <blake2.h>
 #include "api.h"  // Include the correct API header for Ascon-MAC
 // #include "ascon_wrapper.h"
-#include "crypto_auth.h"
+#include "crypto_auth.h" //crypto_auth MAC
+
+#include "crypto_aead.h" // crypto_aead_encrypt
+
+// Defining those ourselves for ASCON-AEAD
+#define ASCON_KEY_SIZE    16
+#define ASCON_NONCE_SIZE  16
+#define ASCON_TAG_SIZE    16
 
 #ifndef DEBUG_GOOSE_PUBLISHER
 #define DEBUG_GOOSE_PUBLISHER 0
@@ -498,7 +505,10 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
         // NOTE: I leave them static for now, these need to be calculated as:
         // (tag, len(next fields))
         uint8_t len = 0;
-        if (strncmp(GoosePublisher_getCryptoAlgo(self), "ascon", 5) == 0){
+        if (strncmp(GoosePublisher_getCryptoAlgo(self), "ascon-aead", 10) == 0){
+            len = 22 + 16; // 22 is the header of extension (TagLen (2) + for each V) and 16 the MAC size of ascon-aead
+        }
+        else if (strncmp(GoosePublisher_getCryptoAlgo(self), "ascon", 5) == 0){
             len = 22 + 16; // 22 is the header of extension (TagLen (2) + for each V) and 16 the MAC size of ascon
         }
         else if (strncmp(GoosePublisher_getCryptoAlgo(self), "gmac", 4) == 0){
@@ -565,11 +575,16 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
             extensionLength = 54;
             totalLengthOffset = 2;
             mac_bytes_size = BLAKE2S_OUTBYTES;
-        } else if (strncmp(algo, "ascon", 5) == 0) {
+        }else if (strncmp(algo, "ascon-aead", 10) == 0) {
+            extensionLength = 38;
+            totalLengthOffset = 2;
+            mac_bytes_size = ASCON_TAG_SIZE;
+        }else if (strncmp(algo, "ascon", 5) == 0) {
             extensionLength = 38;
             totalLengthOffset = 2;
             mac_bytes_size = CRYPTO_BYTES;
         }
+        
 
         if (strncmp(algo, "gmac", 4) == 0) {            
             // printf("Nonce is: ");
@@ -644,6 +659,24 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
             crypto_generichash(hash, crypto_generichash_BYTES, message, dataLength, key, sizeof(key));
         } else if (strncmp(algo, "blake2s", 7) == 0) {
             blake2s(hash, BLAKE2S_OUTBYTES, message, dataLength, key, BLAKE2S_KEYBYTES);
+        } else if (strncmp(algo, "ascon-aead", 10) == 0) {
+            unsigned long long tagLength = ASCON_TAG_SIZE;
+
+            unsigned char nonce_ascon[ASCON_NONCE_SIZE] = {0};
+
+            crypto_aead_encrypt(
+                hash,
+                &tagLength,
+                NULL,
+                0,
+                message,
+                dataLength,
+                NULL,
+                nonce_ascon,
+                key
+            );
+
+            // printf("TAG LEN: %llu\n", tagLength);
         } else if (strncmp(algo, "ascon", 5) == 0) {
             crypto_auth(hash, message, dataLength, key);
         }

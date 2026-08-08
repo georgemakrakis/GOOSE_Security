@@ -94,6 +94,9 @@ main(int argc, char **argv)
     }else if (strcmp(argv[2], "ascon") == 0){
         // publisher = GoosePublisher_create(&gooseCommParameters, interface, "ascon", dataSetEntries);
         publisher = GoosePublisher_createEx(&gooseCommParameters, interface, useVlanTag, "ascon", dataSetEntries);
+    }else if (strcmp(argv[2], "ascon-aead") == 0){
+        // publisher = GoosePublisher_create(&gooseCommParameters, interface, "ascon-aead", dataSetEntries);
+        publisher = GoosePublisher_createEx(&gooseCommParameters, interface, useVlanTag, "ascon-aead", dataSetEntries);
     }else{
         // publisher = GoosePublisher_create(&gooseCommParameters, interface, "none", dataSetEntries);
         publisher = GoosePublisher_createEx(&gooseCommParameters, interface, useVlanTag, "none", dataSetEntries);
@@ -104,11 +107,15 @@ main(int argc, char **argv)
         GoosePublisher_setConfRev(publisher, 1);
         GoosePublisher_setDataSetRef(publisher, "simpleIOGenericIO/LLN0$AnalogValues");
         GoosePublisher_setTimeAllowedToLive(publisher, 500);
+        
 
+        // if (strncmp(GoosePublisher_getCryptoAlgo(publisher), "ascon-aead", 10) == 0){
+        //      printf("Using ASCON-AEAD !!!!!!!!!! \n");
+        // }
         int i = 0;
 
         // for (i = 0; i < 1000; i++) {
-        for (i = 0; i < 1; i++) {
+        for (i = 0; i < 3; i++) {
             Thread_sleep(500);
 
              if (GoosePublisher_publish(publisher, dataSetValues) == -1) {

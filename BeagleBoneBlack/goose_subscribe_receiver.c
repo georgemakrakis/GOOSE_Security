@@ -69,6 +69,8 @@ main(int argc, char** argv)
             GooseReceiver_setCryptoAlgo(receiver, "blake2s");
         }else if (strcmp(argv[2], "ascon") == 0){
             GooseReceiver_setCryptoAlgo(receiver, "ascon");
+        }else if (strcmp(argv[2], "ascon-aead") == 0){
+            GooseReceiver_setCryptoAlgo(receiver, "ascon-aead");
         }else{
             GooseReceiver_setCryptoAlgo(receiver, "none");
         }

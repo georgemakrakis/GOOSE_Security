@@ -94,6 +94,9 @@ main(int argc, char **argv)
     }else if (strcmp(argv[2], "ascon") == 0){
         // publisher = GoosePublisher_create(&gooseCommParameters, interface, "ascon", dataSetEntries);
         publisher = GoosePublisher_createEx(&gooseCommParameters, interface, useVlanTag, "ascon", dataSetEntries);
+    }else if (strcmp(argv[2], "ascon-aead") == 0){
+        // publisher = GoosePublisher_create(&gooseCommParameters, interface, "ascon-aead", dataSetEntries);
+        publisher = GoosePublisher_createEx(&gooseCommParameters, interface, useVlanTag, "ascon-aead", dataSetEntries);
     }else{
         // publisher = GoosePublisher_create(&gooseCommParameters, interface, "none", dataSetEntries);
         publisher = GoosePublisher_createEx(&gooseCommParameters, interface, useVlanTag, "none", dataSetEntries);

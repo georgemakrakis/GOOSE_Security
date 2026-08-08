@@ -44,6 +44,13 @@
 // #include "ascon_wrapper.h"
 #include "crypto_auth.h"
 
+#include "crypto_aead.h" // crypto_aead_encrypt
+
+// Defining those ourselves for ASCON-AEAD
+#define ASCON_KEY_SIZE    16
+#define ASCON_NONCE_SIZE  16
+#define ASCON_TAG_SIZE    16
+
 #ifndef DEBUG_GOOSE_SUBSCRIBER
 #define DEBUG_GOOSE_SUBSCRIBER 0
 #endif
@@ -807,6 +814,10 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                     if (sodium_init() == -1) {
                         return 1;
                     }
+                }else if (strncmp(algo, "ascon-aead", 10) != 0) {  // Ascon doesn't use libsodium
+                    if (sodium_init() == -1) {
+                        return 1;
+                    }
                 }
 
                 // Verify based on algorithm
@@ -841,6 +852,49 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                     unsigned char blake2s_hash[BLAKE2S_OUTBYTES];
                     blake2s(blake2s_hash, BLAKE2S_OUTBYTES, message, dataLength, key, BLAKE2S_KEYBYTES);
                     hash = blake2s_hash;
+                } else if (strncmp(algo, "ascon-aead", 10) == 0) {
+                    
+                    mac_bytes_size = ASCON_TAG_SIZE;
+                    hash = (unsigned char *)malloc(ASCON_TAG_SIZE);
+
+
+
+                    // unsigned long long plaintextLength;
+                    unsigned long long tagLength = ASCON_TAG_SIZE;
+
+                    unsigned char nonce_ascon[ASCON_NONCE_SIZE] = {0};
+
+                    crypto_aead_encrypt(
+                        hash,
+                        &tagLength,
+                        NULL,
+                        0,
+                        message,
+                        dataLength,
+                        NULL,
+                        nonce_ascon,
+                        key
+                    );
+
+                    // int ret = crypto_aead_decrypt(
+                    //     NULL,
+                    //     0,
+                    //     NULL,
+                    //     extension,
+                    //     &tagLength,
+                    //     message,
+                    //     dataLength,
+                    //     nonce_ascon,
+                    //     key
+                    // );
+                    
+                    // printf("ASCON-AEAD RET: %d", ret);
+                    
+                    // if (ret == 0) {
+                    //     printf("ASCON AEAD authentication successful\n");
+                    // } else {
+                    //     printf("ASCON AEAD authentication FAILED\n");
+                    // }
                 } else if (strncmp(algo, "ascon", 5) == 0) {
                     mac_bytes_size = CRYPTO_BYTES;
                     hash = (unsigned char *)malloc(CRYPTO_BYTES);
@@ -851,12 +905,12 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
 
                     // printf("AAAAAAAAAAAAAA \n");
 
-                    if(crypto_auth_verify(hash, message, dataLength, key) == 0) {
-                        printf("ASCON MAC verification SUCCESS\n");
-                    }
-                    else {
-                        printf("ASONC MAC verification FAILED\n");
-                    }
+                    // if(crypto_auth_verify(hash, message, dataLength, key) == 0) {
+                    //     printf("ASCON MAC verification SUCCESS\n");
+                    // }
+                    // else {
+                    //     printf("ASONC MAC verification FAILED\n");
+                    // }
 
                     // Print message and hash for debugging (Ascon-specific)
                     // printf("ASCON Message is: \n");
