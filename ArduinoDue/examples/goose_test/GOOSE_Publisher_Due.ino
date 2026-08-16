@@ -1,6 +1,5 @@
 #include <SPI.h>
 #include <Ethernet2.h>
-#include <EthernetUdp2.h>
 
 
 // MAC address (back of board)
@@ -10,11 +9,54 @@ IPAddress ip(192, 168, 0, 5);
 IPAddress remote_ip(192, 168, 0, 2);
 
 char  ReplyBuffer[] = "acknowledged";       // a string to send back
-
-// An EthernetUDP instance to let us send and receive packets over UDP
-EthernetUDP Udp;
-
 #define RAW_SOCKET 0
+
+#define GOOSE_HEADER_LENGTH 8
+#define GOOSE_ETHERNET_HEADER_LENGTH 18
+#define GOOSE_PDU_OFFSET 26
+
+
+struct GOOSEConfig {
+
+    // Ethernet
+    uint8_t destinationMAC[6];
+    uint8_t sourceMAC[6];
+
+    // 802.1Q
+    uint8_t vlanPriority;
+    uint16_t vlanId;
+
+    // GOOSE
+    uint16_t appId;
+
+    const char *gocbRef;
+    const char *datSet;
+    const char *goID;
+
+    uint32_t timeAllowedToLive;
+
+    uint32_t stNum;
+    uint32_t sqNum;
+
+    bool test;
+    uint32_t confRev;
+    bool ndsCom;
+};
+
+struct GOOSEFrame {
+    uint8_t *frame;
+    uint16_t frameLength;
+
+    uint16_t goosePduOffset;
+    uint16_t goosePduLength;
+};
+
+struct GOOSEPayload {
+    uint16_t length;
+
+    uint16_t allDataOffset;
+    uint16_t allDataLength;
+};
 
 /*
 Helper functions for the BER encoding
@@ -77,237 +119,200 @@ uint16_t writeGOOSEInteger( uint8_t *buffer, uint8_t tag, uint32_t value) {
   return writeTLV(buffer, tag, temp + start, 4 - start);
 }
 
-uint16_t createGOOSEPayload(uint8_t *payload)
+GOOSEPayload createGOOSEPayload(uint8_t *payload, const GOOSEConfig &config)
 {
-  uint8_t pdu[512];
-  uint16_t p = 0;
+    GOOSEPayload result = {};
 
+    uint8_t pdu[512];
+    uint16_t p = 0;
 
-  // ------------------------------------------------------
-  // gocbRef
-  // [0x80]
-  // ------------------------------------------------------
+    // ------------------------------------------------------
+    // gocbRef
+    // [0x80]
+    // ------------------------------------------------------
 
-  p += writeGOOSEString(pdu + p, 0x80, "ArduinoDue/LLN0$GO$gcb1");
+    p += writeGOOSEString(pdu + p, 0x80, config.gocbRef);
 
 
-  // ------------------------------------------------------
-  // timeAllowedToLive
-  // [0x81]
-  // ------------------------------------------------------
+    // ------------------------------------------------------
+    // timeAllowedToLive
+    // [0x81]
+    // ------------------------------------------------------
 
-  p += writeGOOSEInteger(pdu + p, 0x81, 1000);
+    p += writeGOOSEInteger(pdu + p, 0x81, config.timeAllowedToLive);
 
 
-  // ------------------------------------------------------
-  // datSet
-  // [0x82]
-  // ------------------------------------------------------
+    // ------------------------------------------------------
+    // datSet
+    // [0x82]
+    // ------------------------------------------------------
 
-  p += writeGOOSEString(pdu + p, 0x82,"ArduinoDue/LLN0$DS1");
+    p += writeGOOSEString(pdu + p, 0x82, config.datSet);
 
 
-  // ------------------------------------------------------
-  // goID
-  // [0x83]
-  // ------------------------------------------------------
+    // ------------------------------------------------------
+    // goID
+    // [0x83]
+    // ------------------------------------------------------
 
-  p += writeGOOSEString(pdu + p,0x83,"ArduinoDue");
+    p += writeGOOSEString(pdu + p, 0x83, config.goID);
 
 
-  // ------------------------------------------------------
-  // timestamp
-  // [0x84]
-  //
-  // GOOSE timestamp is 8 bytes:
-  //
-  // 4 bytes seconds
-  // 3 bytes fraction
-  // 1 byte flags
-  // ------------------------------------------------------
+    // ------------------------------------------------------
+    // timestamp
+    // [0x84]
+    // ------------------------------------------------------
 
-  uint8_t timestamp[8];
+    uint8_t timestamp[8];
 
-  uint32_t milliseconds = millis();
+    uint32_t milliseconds = millis();
+    uint32_t seconds = milliseconds / 1000;
 
-  uint32_t seconds = milliseconds / 1000;
+    timestamp[0] = (seconds >> 24) & 0xFF;
+    timestamp[1] = (seconds >> 16) & 0xFF;
+    timestamp[2] = (seconds >> 8) & 0xFF;
+    timestamp[3] = seconds & 0xFF;
 
-  timestamp[0] = (seconds >> 24) & 0xFF;
-  timestamp[1] = (seconds >> 16) & 0xFF;
-  timestamp[2] = (seconds >> 8) & 0xFF;
-  timestamp[3] = seconds & 0xFF;
+    uint32_t remainder = milliseconds % 1000;
 
-  // Fraction of second.
-  uint32_t remainder = milliseconds % 1000;
+    uint32_t fraction = ((uint64_t)remainder * 0x100000000ULL) / 1000;
 
-  uint32_t fraction =
-      ((uint64_t)remainder * 0x100000000ULL) / 1000;
+    timestamp[4] = (fraction >> 16) & 0xFF;
+    timestamp[5] = (fraction >> 8) & 0xFF;
+    timestamp[6] = fraction & 0xFF;
 
-  timestamp[4] = (fraction >> 16) & 0xFF;
-  timestamp[5] = (fraction >> 8) & 0xFF;
-  timestamp[6] = fraction & 0xFF;
+    timestamp[7] = 0x00;
 
-  // Quality / flags.
-  timestamp[7] = 0x00;
+    p += writeTLV(pdu + p, 0x84, timestamp, 8);
 
-  p += writeTLV(pdu + p, 0x84, timestamp, 8);
 
-  // ------------------------------------------------------
-  // stNum
-  // [0x85]
-  // ------------------------------------------------------
+    // ------------------------------------------------------
+    // stNum
+    // [0x85]
+    // ------------------------------------------------------
 
-  p += writeGOOSEInteger( pdu + p, 0x85, 1);
+    p += writeGOOSEInteger(pdu + p, 0x85, config.stNum);
 
-  // ------------------------------------------------------
-  // sqNum
-  // [0x86]
-  // ------------------------------------------------------
 
-  p += writeGOOSEInteger(pdu + p, 0x86, 0);
+    // ------------------------------------------------------
+    // sqNum
+    // [0x86]
+    // ------------------------------------------------------
 
-  // ------------------------------------------------------
-  // test
-  // [0x87]
-  // ------------------------------------------------------
+    p += writeGOOSEInteger(pdu + p, 0x86, config.sqNum);
 
-  uint8_t test = 0;
 
-  p += writeTLV(pdu + p, 0x87, &test, 1);
+    // ------------------------------------------------------
+    // test
+    // [0x87]
+    // ------------------------------------------------------
 
-  // ------------------------------------------------------
-  // confRev
-  // [0x88]
-  // ------------------------------------------------------
+    uint8_t test = config.test ? 1 : 0;
 
-  p += writeGOOSEInteger( pdu + p, 0x88, 1);
+    p += writeTLV(pdu + p, 0x87, &test, 1);
 
-  // ------------------------------------------------------
-  // ndsCom
-  // [0x89]
-  // ------------------------------------------------------
 
-  uint8_t ndsCom = 0;
+    // ------------------------------------------------------
+    // confRev
+    // [0x88]
+    // ------------------------------------------------------
 
-  p += writeTLV( pdu + p,0x89, &ndsCom, 1);
+    p += writeGOOSEInteger(pdu + p, 0x88, config.confRev);
 
-  // ------------------------------------------------------
-  // numDatSetEntries
-  // [0x8A]
-  //
-  // We have three values.
-  // ------------------------------------------------------
 
-  p += writeGOOSEInteger(pdu + p, 0x8A, 3);
+    // ------------------------------------------------------
+    // ndsCom
+    // [0x89]
+    // ------------------------------------------------------
 
-  // ------------------------------------------------------
-  // allData
-  // [0xAB]
-  //
-  // This contains the three MMS values.
-  // ------------------------------------------------------
+    uint8_t ndsCom = config.ndsCom ? 1 : 0;
 
-  uint8_t allData[128];
-  uint16_t a = 0;
+    p += writeTLV(pdu + p, 0x89, &ndsCom, 1);
 
 
-  // INTEGER 1234
-  //
-  // MMS INTEGER -> tag 0x85
-  //
-  // 1234 = 0x04D2
-  //
+    // ------------------------------------------------------
+    // numDatSetEntries
+    // [0x8A]
+    // ------------------------------------------------------
 
-  uint8_t integer1234[] = {
-    0x04,
-    0xD2
-  };
+    p += writeGOOSEInteger(pdu + p, 0x8A, 3);
 
-  a += writeTLV(allData + a, 0x85, integer1234, sizeof(integer1234));
 
+    // ------------------------------------------------------
+    // allData
+    // [0xAB]
+    // ------------------------------------------------------
 
-  // ------------------------------------------------------
-  // BinaryTime
-  //
-  // For this first experiment we use an 8-byte timestamp.
-  // ------------------------------------------------------
+    uint16_t allDataOffset = p;
 
-  uint8_t binaryTime[8];
+    uint8_t allData[128];
+    uint16_t a = 0;
 
-  uint64_t now = millis();
 
-  for (int i = 7; i >= 0; i--) {
-    binaryTime[i] = now & 0xFF;
-    now >>= 8;
-  }
+    // INTEGER 1234
 
-  a += writeTLV(allData + a, 0x91,binaryTime, 8);
+    uint8_t integer1234[] = {
+        0x04,
+        0xD2
+    };
 
+    a += writeTLV(allData + a, 0x85, integer1234, sizeof(integer1234));
 
-  // ------------------------------------------------------
-  // INTEGER 5678
-  //
-  // 5678 = 0x162E
-  // ------------------------------------------------------
 
-  uint8_t integer5678[] = {
-    0x16,
-    0x2E
-  };
+    // BinaryTime
 
-  a += writeTLV(allData + a, 0x85, integer5678, sizeof(integer5678));
+    uint8_t binaryTime[8];
 
+    uint64_t now = millis();
 
-  // Wrap allData.
-  p += writeTLV( pdu + p, 0xAB, allData, a);
+    for (int i = 7; i >= 0; i--) {
+        binaryTime[i] = now & 0xFF;
+        now >>= 8;
+    }
 
+    a += writeTLV(allData + a, 0x91, binaryTime, 8);
 
-  // ------------------------------------------------------
-  // Now wrap everything in the GOOSE PDU:
-  //
-  // 0x61 = GOOSE PDU
-  // ------------------------------------------------------
 
-  uint16_t pos = 0;
+    // INTEGER 5678
 
-  payload[pos++] = 0x61;
+    uint8_t integer5678[] = {
+        0x16,
+        0x2E
+    };
 
-  pos += writeBERLength(payload + pos, p);
+    a += writeTLV(allData + a, 0x85, integer5678, sizeof(integer5678));
 
-  memcpy(payload + pos, pdu, p);
 
-  pos += p;
+    // Wrap allData
 
-  return pos;
-}
+    p += writeTLV(pdu + p, 0xAB, allData, a);
 
-void send_UDP() {
-  Serial.begin(115200);
-  Serial.println("Setting up...");
-  
-  Ethernet.begin(mac, ip, 77); // CS pin = 77
-  Serial.println("Ethernet initialized!");
 
-  Udp.begin(8888);
+    // ------------------------------------------------------
+    // GOOSE PDU
+    // ------------------------------------------------------
 
-  // // --- Create a raw Ethernet frame (64 bytes total) ---
-  // uint8_t frame[64] = {
-  //   0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, // Destination MAC (broadcast)
-  //   0xA8, 0x61, 0x0A, 0xAF, 0x16, 0x34, // Source MAC (shield's MAC)
-  //   0x08, 0xB5,                         // Ethernet type (IPv4, but we're sending raw)
-  //   // Payload (46 bytes to meet minimum Ethernet frame size)
-  //   0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A,
-  //   0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x14,
-  //   0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E,
-  //   0x1F, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28,
-  //   0x29, 0x2A, 0x2B, 0x2C, 0x2D, 0x2E
-  // };
+    uint16_t pos = 0;
 
-  Udp.beginPacket(remote_ip, 9999);
-  Udp.write(ReplyBuffer);
-  Udp.endPacket();
+    payload[pos++] = 0x61;
 
-  Serial.println("UDP Sent");
+    pos += writeBERLength(payload + pos, p);
+
+    memcpy(payload + pos, pdu, p);
+
+    pos += p;
+
+
+    // ------------------------------------------------------
+    // Fill result structure
+    // ------------------------------------------------------
+
+    result.length = pos;
+
+    result.allDataOffset = GOOSE_PDU_OFFSET + allDataOffset;
+    result.allDataLength = a;
+
+    return result;
 }
 
 bool sendEthernetFrame(uint8_t *frame, uint16_t length) {
@@ -373,215 +378,220 @@ bool sendEthernetFrame(uint8_t *frame, uint16_t length) {
   }
 }
 
-void setup() {
-  Serial.begin(115200);
+void setEthernetHeader(uint8_t *frame, const uint8_t *destinationMAC, const uint8_t *sourceMAC) {
+    memcpy(frame, destinationMAC, 6);
+    memcpy(frame + 6, sourceMAC, 6);
+}
 
-  // send_UDP();
+void setVLANHeader(uint8_t *frame, uint8_t priority, uint16_t vlanId) {
+    // TPID = 0x8100
+    frame[12] = 0x81;
+    frame[13] = 0x00;
 
-  delay(1000);
+    // TCI
+    uint16_t tci =
+        ((uint16_t)(priority & 0x07) << 13) |
+        (vlanId & 0x0FFF);
 
-  Serial.println();
-  Serial.println("================================");
-  Serial.println("W5500 RAW Ethernet test");
-  Serial.println("================================");
+    frame[14] = (tci >> 8) & 0xFF;
+    frame[15] = tci & 0xFF;
 
-  // Initialize W5500.
-  //
-  // 77 is the CS pin that you already found
-  // works with your Due + Ethernet Shield 2.
-  Ethernet.begin(mac, ip, 77);
+    // EtherType = IEC 61850 GOOSE
+    frame[16] = 0x88;
+    frame[17] = 0xB8;
+}
 
-  Serial.println("Ethernet/W5500 initialized");
+uint16_t setGOOSEHeader(uint8_t *frame, uint16_t appId, uint16_t pduLength) {
+    // APPID
+    frame[18] = (appId >> 8) & 0xFF;
+    frame[19] = appId & 0xFF;
 
-  // -------------------------------------------------------
-  // Configure Socket 0 for MACRAW
-  // -------------------------------------------------------
+    // Length
+    //
+    // Length includes:
+    // APPID (2)
+    // Length (2)
+    // Reserved1 (2)
+    // Reserved2 (2)
+    // PDU
+    //
+    uint16_t gooseLength =
+        GOOSE_HEADER_LENGTH + pduLength;
 
-  Serial.println("Configuring Socket 0 as MACRAW...");
+    frame[20] = (gooseLength >> 8) & 0xFF;
+    frame[21] = gooseLength & 0xFF;
 
-  // Make sure socket is closed first
-  w5500.execCmdSn(
-    RAW_SOCKET,
-    Sock_CLOSE
-  );
+    // Reserved 1
+    frame[22] = 0x00;
+    frame[23] = 0x00;
 
-  // MACRAW mode = 0x04
-  w5500.writeSnMR(
-    RAW_SOCKET,
-    SnMR::MACRAW
-  );
+    // Reserved 2
+    frame[24] = 0x00;
+    frame[25] = 0x00;
 
-  // Open socket
-  w5500.execCmdSn(
-    RAW_SOCKET,
-    Sock_OPEN
-  );
+    return gooseLength;
+}
 
-  // Check status
-  uint8_t status = w5500.readSnSR(RAW_SOCKET);
+GOOSEFrame createGOOSEFrame(uint8_t *frame, uint16_t frameBufferSize, const GOOSEConfig &config)
+{
+    GOOSEFrame result = {};
 
-  Serial.print("Socket 0 status = 0x");
-  Serial.println(status, HEX);
+    if (frameBufferSize < 60)
+        return result;
 
-  if (status != SnSR::MACRAW) {
+    // --------------------------------------------------
+    // Ethernet + VLAN
+    // --------------------------------------------------
 
-    Serial.println("ERROR: Socket 0 is NOT in MACRAW mode");
+    setEthernetHeader(frame, config.destinationMAC, config.sourceMAC);
 
-    return;
-  }
-
-  Serial.println("Socket 0 is in MACRAW mode");
-
-
-  // -------------------------------------------------------
-  // Construct raw Ethernet frame that will include GOOSE example
-  // -------------------------------------------------------
-
-  uint8_t frame[600];
-
-  // Destination MAC = multicast
-  frame[0] = 0x01;
-  frame[1] = 0x0C;
-  frame[2] = 0xCD;
-  frame[3] = 0x01;
-  frame[4] = 0x00;
-  frame[5] = 0x01;
-
-  // Destination MAC = broadcast
-//   frame[0] = 0xFF;
-//   frame[1] = 0xFF;
-//   frame[2] = 0xFF;
-//   frame[3] = 0xFF;
-//   frame[4] = 0xFF;
-//   frame[5] = 0xFF;
-
-  // Source MAC
-  frame[6]  = mac[0];
-  frame[7]  = mac[1];
-  frame[8]  = mac[2];
-  frame[9]  = mac[3];
-  frame[10] = mac[4];
-  frame[11] = mac[5];
-
-  // -------------------------------------------------------
-  // 802.1Q VLAN tag
-  //
-  // TPID = 0x8100
-  // -------------------------------------------------------
-
-  frame[12] = 0x81;
-  frame[13] = 0x00;
+    setVLANHeader(frame, config.vlanPriority, config.vlanId);
 
 
-  // -------------------------------------------------------
-  // TCI
-  //
-  // Priority = 4
-  // DEI      = 0
-  // VLAN ID  = 0
-  //
-  // 4 << 13 = 0x8000
-  // -------------------------------------------------------
+    // --------------------------------------------------
+    // GOOSE PDU
+    // --------------------------------------------------
 
-  frame[14] = 0x80;
-  frame[15] = 0x00;
+    GOOSEPayload payload = createGOOSEPayload(frame + GOOSE_PDU_OFFSET, config);
 
 
-  // -------------------------------------------------------
-  // EtherType = IEC 61850 GOOSE
-  // -------------------------------------------------------
+    // --------------------------------------------------
+    // GOOSE header
+    // --------------------------------------------------
 
-  frame[16] = 0x88;
-  frame[17] = 0xB8;
-
-  // -------------------------------------------------------
-// GOOSE header
-// -------------------------------------------------------
-
-// APPID = 0x1000
-frame[18] = 0x10;
-frame[19] = 0x00;
-
-// We will fill Length after creating the PDU.
-
-// Reserved 1
-frame[22] = 0x00;
-frame[23] = 0x00;
-
-// Reserved 2
-frame[24] = 0x00;
-frame[25] = 0x00;
+    setGOOSEHeader(frame, config.appId, payload.length);
 
 
-// -------------------------------------------------------
-// Create actual GOOSE PDU
-// -------------------------------------------------------
+    // --------------------------------------------------
+    // Complete frame length
+    // --------------------------------------------------
 
-uint16_t pduLength = createGOOSEPayload(frame + 26);
+    uint16_t frameLength = GOOSE_PDU_OFFSET + payload.length;
 
-
-// -------------------------------------------------------
-// GOOSE Length field
-//
-// Length is the length of:
-// APPID + Length + Reserved1 + Reserved2 + PDU
-//
-// i.e. 8 + PDU length
-// -------------------------------------------------------
-
-uint16_t gooseLength = 8 + pduLength;
-
-frame[20] = (gooseLength >> 8) & 0xFF;
-frame[21] = gooseLength & 0xFF;
-
-
-// -------------------------------------------------------
-// Complete Ethernet frame
-// -------------------------------------------------------
-
-uint16_t frameLength = 26 + pduLength;
-
-
-  // pad our raw frame to the minimum length if necessary.
-
-  if (frameLength < 60) {
-    memset(frame + frameLength, 0, 60 - frameLength );
-    frameLength = 60;
-  }
-
-  Serial.println("Sending GOOSE...");
-
-  bool result = sendEthernetFrame(
-    frame,
-    // sizeof(frame)
-    frameLength
-  );
-
-  if (result) {
-    Serial.println("RAW Ethernet frame sent!");
-
-    // Debugging
-    Serial.println("Frame:");
-    for (uint16_t i = 0; i < min(frameLength, (uint16_t)60); i++) {
-
-        if (frame[i] < 0x10)
-            Serial.print("0");
-
-        Serial.print(frame[i], HEX);
-        Serial.print(" ");
-
-        if ((i + 1) % 16 == 0)
-            Serial.println();
+    if (frameLength < 60) {
+        memset(frame + frameLength, 0, 60 - frameLength);
+        frameLength = 60;
     }
 
+    if (frameLength > frameBufferSize)
+        return result;
+
+    result.frame = frame;
+    result.frameLength = frameLength;
+    result.goosePduOffset = GOOSE_PDU_OFFSET;
+    result.goosePduLength = payload.length;
+
+    return result;
+}
+
+void setup()
+{
+    Serial.begin(115200);
+
+    delay(1000);
+
     Serial.println();
-  }
-  else {
-    Serial.println("RAW Ethernet frame FAILED!");
-  }
+    Serial.println("================================");
+    Serial.println("Arduino Due GOOSE test");
+    Serial.println("================================");
 
 
-  
+    // --------------------------------------------------
+    // Initialize Ethernet/W5500
+    // --------------------------------------------------
+
+    Ethernet.begin(mac, ip, 77);
+
+    Serial.println("Ethernet/W5500 initialized");
+
+
+    // --------------------------------------------------
+    // Configure W5500 MACRAW
+    // --------------------------------------------------
+
+    w5500.execCmdSn(
+        RAW_SOCKET,
+        Sock_CLOSE
+    );
+
+    w5500.writeSnMR(
+        RAW_SOCKET,
+        SnMR::MACRAW
+    );
+
+    w5500.execCmdSn(
+        RAW_SOCKET,
+        Sock_OPEN
+    );
+
+
+    uint8_t status =
+        w5500.readSnSR(RAW_SOCKET);
+
+    if (status != SnSR::MACRAW) {
+
+        Serial.println("ERROR: Socket 0 is NOT in MACRAW mode");
+
+        return;
+    }
+
+
+    // --------------------------------------------------
+    // Configure GOOSE
+    // --------------------------------------------------
+
+    GOOSEConfig config = {
+
+        // Multicast address
+        {0x01, 0x0C, 0xCD, 0x01, 0x00, 0x01},
+
+        // MAC Address of Due
+        {0xA8, 0x61, 0x0A, 0xAF, 0x16, 0x34},
+
+        4,
+        0,
+
+        0x1000,
+
+        "ArduinoDue/LLN0$GO$gcb1",
+        "ArduinoDue/LLN0$DS1",
+        "ArduinoDue",
+
+        1000,
+
+        1,
+        0,
+
+        false,
+
+        1,
+
+        false
+    };
+
+
+    // --------------------------------------------------
+    // Construct frame
+    // --------------------------------------------------
+
+    uint8_t frame[600];
+
+    GOOSEFrame gooseFrame = createGOOSEFrame(frame, sizeof(frame), config);
+
+    if (gooseFrame.frame == nullptr) {
+        Serial.println("ERROR: Failed to create GOOSE frame");
+        return;
+    }
+
+    Serial.print("GOOSE frame length = ");
+    Serial.println(gooseFrame.frameLength);
+
+    if (sendEthernetFrame(gooseFrame.frame, gooseFrame.frameLength)) {
+        Serial.println("GOOSE frame sent!");
+    }
+    else {
+        Serial.println("GOOSE frame transmission failed!");
+    }
 }
 
 void loop()
