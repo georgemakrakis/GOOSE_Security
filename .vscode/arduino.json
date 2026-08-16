@@ -1,5 +1,5 @@
 {
     "board": "arduino:sam:arduino_due_x_dbg",
     "port": "COM4",
-    "sketch": "ArduinoDue\\examples\\ASCON_MAC_armv7\\ASCON_MAC_armv7.ino"
+    "sketch": "ArduinoDue\\examples\\goose_test\\GOOSE_Publisher_Due.ino"
 }

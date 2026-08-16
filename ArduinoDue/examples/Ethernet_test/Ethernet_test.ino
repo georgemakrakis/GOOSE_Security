@@ -44,7 +44,7 @@ void send_UDP() {
   Serial.println("UDP Sent");
 }
 
-bool sendRawEthernetFrame(uint8_t *frame, uint16_t length) {
+bool sendEthernetFrame(uint8_t *frame, uint16_t length) {
    // Ethernet frame must be at least 60 bytes
   // (not including the 4-byte FCS)
   if (length < 60) {
@@ -203,7 +203,7 @@ void setup() {
 
   Serial.println("Sending raw Ethernet frame...");
 
-  bool result = sendRawEthernetFrame(
+  bool result = sendEthernetFrame(
     frame,
     sizeof(frame)
   );
