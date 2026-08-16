@@ -66,7 +66,20 @@ void printHex(uint8_t *data, uint16_t length)
 // ------------------------------------------------------
 
 bool macEqual(const uint8_t *a, const uint8_t *b)
-{
+{   
+    //Debugging, should remove
+    Serial.println("Received from MAC Address:");
+    for (int i = 0; i < 6; i++) {
+        if (a[i] < 0x10) {
+            Serial.print("0"); // Leading zero for single-digit hex
+        }
+        Serial.print(a[i], HEX);
+        if (i < 5) {
+            Serial.print(":");
+        }
+    }
+    Serial.println(); // Newline
+
     for (int i = 0; i < 6; i++) {
 
         if (a[i] != b[i])
@@ -481,17 +494,48 @@ void parseGOOSEPDU(const uint8_t *pdu, uint16_t pduLength)
 
 void processEthernetFrame(uint8_t *frame, uint16_t frameLength)
 {
-    if (frameLength < 26)
+    if (frameLength < 26){
+        Serial.println("Shorter than GOOSE !!!");
         return;
+    }
+
+    // To remove the leading 00 42 from the frame, 
+    // possibly not consumed by w5500 in w5500.recv_data_processing(RAW_SOCKET, lengthBuffer, 2);
+    
+    frame = frame + 2;
+
+    // Serial.println("Start of frame");
+    // for (int i = 0; i < 20; i++) {
+    //     if (frame[i] < 0x10) {
+    //         Serial.print("0"); // Leading zero for single-digit hex
+    //     }
+    //     Serial.print(frame[i], HEX);
+    // }
+    // Serial.println("");
+
+    // const uint8_t *frame_offset = frame + 2;
+
+    // Serial.println("Start of frame NEW");
+    // for (int i = 0; i < 20; i++) {
+    //     if (frame_offset[i] < 0x10) {
+    //         Serial.print("0"); // Leading zero for single-digit hex
+    //     }
+    //     Serial.print(frame_offset[i], HEX);
+    // }
+    // Serial.println("");
+
+
 
 
     // --------------------------------------------------
     // Destination MAC
     // --------------------------------------------------
 
-    if (!macEqual(frame, gooseDestinationMAC))
+    if (!macEqual(frame, gooseDestinationMAC)){
         return;
+    }
 
+    Serial.print("MAC EQUAL, PROCEED");
 
     // --------------------------------------------------
     // EtherType
@@ -504,11 +548,19 @@ void processEthernetFrame(uint8_t *frame, uint16_t frameLength)
     // 16-17  0x88B8
     // --------------------------------------------------
 
-    uint16_t etherType =
-        readUint16(frame + 16);
+    uint16_t etherType = readUint16(frame + 16);
+
+    Serial.print("Ethermet Frame Type:");
+    Serial.println(etherType);
 
     if (etherType != GOOSE_ETHERTYPE)
+    {
+        Serial.println("NO GOOSE_ETHERTYPE");
         return;
+    }
+    else{
+        Serial.println("GOOSE_ETHERTYPE");
+    }
 
 
     // --------------------------------------------------
@@ -581,7 +633,7 @@ void processEthernetFrame(uint8_t *frame, uint16_t frameLength)
 // Receive one frame from W5500 MACRAW
 // ------------------------------------------------------
 
-bool receiveRawEthernetFrame(uint8_t *frame, uint16_t *frameLength)
+bool receiveEthernetFrame(uint8_t *frame, uint16_t *frameLength)
 {
     uint16_t rxSize =
         w5500.getRXReceivedSize(RAW_SOCKET);
@@ -597,11 +649,17 @@ bool receiveRawEthernetFrame(uint8_t *frame, uint16_t *frameLength)
 
     uint8_t lengthBuffer[2];
 
-    w5500.recv_data_processing(
-        RAW_SOCKET,
-        lengthBuffer,
-        2
-    );
+    w5500.recv_data_processing(RAW_SOCKET, lengthBuffer, 2);
+
+    Serial.print("Length bytes = ");
+    Serial.print(lengthBuffer[0], HEX);
+    Serial.print(" ");
+    Serial.println(lengthBuffer[1], HEX);
+
+    uint16_t rxSizeAfterLength = w5500.getRXReceivedSize(RAW_SOCKET);
+
+    Serial.print("rxSize after reading length = ");
+    Serial.println(rxSizeAfterLength);
 
     uint16_t receivedLength =
         ((uint16_t)lengthBuffer[0] << 8) |
@@ -738,9 +796,7 @@ void setup()
 
     Ethernet.begin(mac, ip, 77);
 
-    Serial.println(
-        "Ethernet/W5500 initialized"
-    );
+    Serial.println("Ethernet/W5500 initialized");
 
 
     // --------------------------------------------------
@@ -767,13 +823,17 @@ void loop()
     uint16_t frameLength;
 
 
-    if (receiveRawEthernetFrame(
-            frame,
-            &frameLength))
-    {
-        processEthernetFrame(
-            frame,
-            frameLength
-        );
+    if (receiveEthernetFrame(frame, &frameLength)){
+
+        // for (int i = 0; i < 20; i++) {
+        //     if (frame[i] < 0x10) {
+        //         Serial.print("0"); // Leading zero for single-digit hex
+        //     }
+        //     Serial.print(frame[i], HEX);
+        // }
+        // Serial.println("");
+
+
+        processEthernetFrame(frame, frameLength);
     }
 }
