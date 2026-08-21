@@ -760,13 +760,16 @@ GoosePublisher_publish(GoosePublisher self, LinkedList dataSet)
     
     // Measure and print time
     clock_gettime(CLOCK_MONOTONIC, &end);
+
+    // For timestamp
+    struct timespec ts_send;
+    clock_gettime(CLOCK_REALTIME, &ts_send);
+
     double time_spent = (end.tv_sec - start.tv_sec) * 1000.0;
     time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0;
     // printf("%s Time measured: %.8f milliseconds.\n", GoosePublisher_getCryptoAlgo(self), time_spent);
     
     // For timestamp
-    struct timespec ts_send;
-    clock_gettime(CLOCK_REALTIME, &ts_send);
     // Absolute microseconds since epoch
     long long t_us = (long long)ts_send.tv_sec * 1000000LL + ts_send.tv_nsec / 1000;
 

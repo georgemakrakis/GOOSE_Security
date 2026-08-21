@@ -1497,15 +1497,17 @@ GooseReceiver_tick(GooseReceiver self)
     if (packetSize > 0) {
         
         parseGooseMessage(self, self->buffer, packetSize);
-        // Measure and print time
+        // Measure time
         clock_gettime(CLOCK_MONOTONIC, &end);
+        // For timestamp
+        struct timespec ts_receive;
+        clock_gettime(CLOCK_REALTIME, &ts_receive);
+
         double time_spent = (end.tv_sec - start.tv_sec) * 1000.0;
         time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0;
         // printf("%s Time measured: %.8f milliseconds.\n", GooseReceiver_getCryptoAlgo(self), time_spent);
         
         // For timestamp
-        struct timespec ts_receive;
-        clock_gettime(CLOCK_REALTIME, &ts_receive);
         // Absolute microseconds since epoch
         long long t_us = (long long)ts_receive.tv_sec * 1000000LL + ts_receive.tv_nsec / 1000;
 
