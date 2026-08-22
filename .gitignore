@@ -3,3 +3,6 @@ results/
 *.o
 
 Windows/env
+
+*.pcap
+*.pcapng

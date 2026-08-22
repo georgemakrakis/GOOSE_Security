@@ -479,8 +479,6 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
     if (strncmp(GoosePublisher_getCryptoAlgo(self), "none", 4) == 0) {
         return bufPos;
     }
-
-    /* Extension part */
     
 
     if (strncmp(GoosePublisher_getCryptoAlgo(self), "none", 4) != 0){

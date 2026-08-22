@@ -23,7 +23,7 @@ byte mac[] = {
     0xA8, 0x61, 0x0A, 0xAF, 0x16, 0x34
 };
 
-IPAddress ip(192, 168, 0, 5);
+IPAddress ip(192, 168, 0, 4);
 
 
 // The GOOSE multicast address we are interested in.

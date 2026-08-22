@@ -1,5 +1,5 @@
 {
     "board": "arduino:sam:arduino_due_x_dbg",
     "port": "COM4",
-    "sketch": "ArduinoDue\\examples\\logging\\logging.ino"
+    "sketch": "ArduinoDue\\experiments\\goose_publish_sender.ino"
 }

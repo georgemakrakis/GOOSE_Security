@@ -4,7 +4,7 @@
 
 // MAC address (back of board)
 byte mac[] = {0xA8, 0x61, 0x0A, 0xAF, 0x16, 0x34};
-IPAddress ip(192, 168, 0, 5);
+IPAddress ip(192, 168, 0, 4);
 
 IPAddress remote_ip(192, 168, 0, 2);
 
