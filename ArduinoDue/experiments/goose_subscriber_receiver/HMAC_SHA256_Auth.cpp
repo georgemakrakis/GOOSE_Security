@@ -1,0 +1,39 @@
+#include "HMAC_SHA256_Auth.h"
+
+#include <Crypto.h>
+#include <SHA256.h>
+
+bool calculateHMACSHA256(const uint8_t *data, uint16_t dataLength, const uint8_t *key, uint16_t keyLength, uint8_t *tag)
+{
+    SHA256 hmac;
+
+    hmac.resetHMAC(key, keyLength);
+
+    hmac.update(data, dataLength);
+
+    hmac.finalizeHMAC(key, keyLength, tag, HMAC_SHA256_TAG_SIZE);
+
+    hmac.clear();
+
+    return true;
+}
+
+bool verifyHMACSHA256(const uint8_t *data, uint16_t dataLength, const uint8_t *key, uint16_t keyLength, const uint8_t *expectedTag)
+{
+    uint8_t calculatedTag[HMAC_SHA256_TAG_SIZE];
+
+    if (!calculateHMACSHA256(
+            data,
+            dataLength,
+            key,
+            keyLength,
+            calculatedTag))
+        return false;
+
+    uint8_t difference = 0;
+
+    for (uint16_t i = 0; i < HMAC_SHA256_TAG_SIZE; i++)
+        difference |= calculatedTag[i] ^ expectedTag[i];
+
+    return difference == 0;
+}

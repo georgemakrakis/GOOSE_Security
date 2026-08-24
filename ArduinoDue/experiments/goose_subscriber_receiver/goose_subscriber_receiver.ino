@@ -1,0 +1,430 @@
+#include <SPI.h>
+#include <Ethernet2.h>
+
+#include "goose_frame.h"
+#include "goose_auth.h"
+
+#define RAW_SOCKET 0
+
+#define ETH_HEADER_LENGTH 14
+#define VLAN_HEADER_LENGTH 4
+#define GOOSE_HEADER_LENGTH 8
+
+#define GOOSE_ETHERTYPE 0x88B8
+#define GOOSE_PDU_TAG 0x61
+
+#define GOOSE_PDU_OFFSET 26
+
+#define MAX_FRAME_SIZE 600
+
+// --------------------------------------------------
+// Arduino Due + Ethernet Shield 2
+// --------------------------------------------------
+
+byte mac[] = {
+    0xA8,
+    0x61,
+    0x0A,
+    0xAF,
+    0x16,
+    0x34
+};
+
+IPAddress ip(192, 168, 0, 4);
+
+// --------------------------------------------------
+// GOOSE configuration
+// --------------------------------------------------
+
+#define EXPECTED_APP_ID 0x1000
+
+uint8_t expectedDestinationMAC[6] = {
+    0x01,
+    0x0C,
+    0xCD,
+    0x01,
+    0x00,
+    0x01
+};
+
+// --------------------------------------------------
+// HMAC key
+//
+// Same key as the publisher.
+// --------------------------------------------------
+
+const uint8_t hmacKey[] = {
+    0xB2, 0x60, 0x74, 0x47,
+    0x91, 0xFC, 0x34, 0x90,
+    0xF8, 0xCE, 0x45, 0x53,
+    0x45, 0xE1, 0xEB, 0x9D,
+    0x16, 0x72, 0x3E, 0x79,
+    0x9A, 0x6E, 0xBC, 0xCC,
+    0x6F, 0x7B, 0x63, 0x0F,
+    0x14, 0xCC, 0xDF, 0x5B
+};
+
+#define HMAC_KEY_LENGTH sizeof(hmacKey)
+
+// --------------------------------------------------
+// Authentication choice
+//
+// Uncomment ONE.
+// --------------------------------------------------
+
+#define AUTH_ALGORITHM GOOSE_AUTH_NONE
+
+// #define AUTH_ALGORITHM GOOSE_AUTH_HMAC_SHA256
+
+
+// --------------------------------------------------
+// RX buffer
+// --------------------------------------------------
+
+uint8_t frame[GOOSE_MAX_FRAME_SIZE];
+
+
+void printFrame20(uint8_t *frame){
+    
+    if (frame[2] == 0x01 && frame[3] == 0x0C) {
+        for (int i = 0; i < 20; i++) {
+            if (frame[i] < 0x10) {
+                Serial.print("0"); // Leading zero for single-digit hex
+            }
+            Serial.print(frame[i], HEX);
+        }
+        Serial.println();
+        Serial.println("NO MAC_RAW received-frame-length prefix");
+        for (int i = 2; i < 22; i++) {
+            if (frame[i] < 0x10) {
+                Serial.print("0"); // Leading zero for single-digit hex
+            }
+            Serial.print(frame[i], HEX);
+        }
+        Serial.println("");
+    }
+
+    return;
+}
+
+// --------------------------------------------------
+// Receive one Ethernet frame from W5500 MACRAW
+// --------------------------------------------------
+
+bool receiveEthernetFrame(uint8_t *frame, uint16_t *frameLength)
+{
+    uint16_t rxSize =
+        w5500.getRXReceivedSize(RAW_SOCKET);
+
+    if (rxSize == 0)
+        return false;
+
+
+    // --------------------------------------------------
+    // In MACRAW mode the first two bytes are the
+    // received frame length.
+    // --------------------------------------------------
+
+    uint8_t lengthBuffer[2];
+
+    w5500.recv_data_processing(RAW_SOCKET, lengthBuffer, 2);
+
+    // Serial.print("Length bytes = ");
+    // Serial.print(lengthBuffer[0], HEX);
+    // Serial.print(" ");
+    // Serial.println(lengthBuffer[1], HEX);
+
+    uint16_t rxSizeAfterLength = w5500.getRXReceivedSize(RAW_SOCKET);
+
+    // Serial.print("rxSize after reading length = ");
+    // Serial.println(rxSizeAfterLength);
+
+    uint16_t receivedLength =
+        ((uint16_t)lengthBuffer[0] << 8) |
+        lengthBuffer[1];
+
+
+    if (receivedLength > MAX_FRAME_SIZE) {
+
+        Serial.print("ERROR: Frame too large: ");
+        Serial.println(receivedLength);
+
+        // We still need to consume the frame.
+        uint8_t dummy[32];
+
+        uint16_t remaining =
+            receivedLength;
+
+        while (remaining > 0) {
+
+            uint16_t chunk =
+                min(remaining, (uint16_t)sizeof(dummy));
+
+            w5500.recv_data_processing(
+                RAW_SOCKET,
+                dummy,
+                chunk
+            );
+
+            remaining -= chunk;
+        }
+
+        w5500.execCmdSn(
+            RAW_SOCKET,
+            Sock_RECV
+        );
+
+        return false;
+    }
+
+
+    w5500.recv_data_processing(
+        RAW_SOCKET,
+        frame,
+        receivedLength
+    );
+
+
+    // Tell W5500 that the RX data has been consumed.
+
+    w5500.execCmdSn(
+        RAW_SOCKET,
+        Sock_RECV
+    );
+
+
+    *frameLength = receivedLength;
+
+    return true;
+}
+
+// --------------------------------------------------
+// Check destination MAC
+// --------------------------------------------------
+
+bool destinationMACMatches(const uint8_t *frame)
+{   
+    // To remove the leading 00 42 from the frame, 
+    // possibly not consumed by w5500 in w5500.recv_data_processing(RAW_SOCKET, lengthBuffer, 2);
+    
+    frame = frame + 2;
+
+    for (uint8_t i = 0; i < 6; i++) {
+        if (frame[i] != expectedDestinationMAC[i]){
+            return false;
+        }
+    }
+
+    return true;
+}
+
+
+// --------------------------------------------------
+// Print frame header
+// --------------------------------------------------
+
+void printEthernetHeader(const uint8_t *frame)
+{
+    Serial.print("Destination MAC: ");
+
+    for (uint8_t i = 0; i < 6; i++) {
+
+        if (frame[i] < 0x10)
+            Serial.print("0");
+
+        Serial.print(frame[i], HEX);
+
+        if (i < 5)
+            Serial.print(":");
+    }
+
+    Serial.println();
+
+    Serial.print("Source MAC: ");
+
+    for (uint8_t i = 6; i < 12; i++) {
+
+        if (frame[i] < 0x10)
+            Serial.print("0");
+
+        Serial.print(frame[i], HEX);
+
+        if (i < 11)
+            Serial.print(":");
+    }
+
+    Serial.println();
+}
+
+
+// --------------------------------------------------
+// Setup
+// --------------------------------------------------
+
+void setup()
+{
+    Serial.begin(115200);
+
+    delay(1000);
+
+    Serial.println();
+    Serial.println("================================");
+    Serial.println("Arduino Due GOOSE Subscriber");
+    Serial.println("================================");
+
+    // --------------------------------------------------
+    // Initialize W5500
+    // --------------------------------------------------
+
+    Ethernet.begin(mac, ip, 77);
+
+    Serial.println("Ethernet/W5500 initialized");
+
+    // --------------------------------------------------
+    // Configure Socket 0 as MACRAW
+    // --------------------------------------------------
+
+    Serial.println("Configuring Socket 0 as MACRAW...");
+
+    w5500.execCmdSn(
+        RAW_SOCKET,
+        Sock_CLOSE
+    );
+
+    w5500.writeSnMR(
+        RAW_SOCKET,
+        SnMR::MACRAW
+    );
+
+    w5500.execCmdSn(
+        RAW_SOCKET,
+        Sock_OPEN
+    );
+
+    uint8_t status =
+        w5500.readSnSR(RAW_SOCKET);
+
+    Serial.print("Socket 0 status = 0x");
+    Serial.println(status, HEX);
+
+    if (status != SnSR::MACRAW) {
+
+        Serial.println(
+            "ERROR: Socket 0 is NOT in MACRAW mode"
+        );
+
+        return;
+    }
+
+    Serial.println(
+        "Socket 0 is in MACRAW mode"
+    );
+
+    Serial.println();
+    Serial.println("Waiting for GOOSE...");
+}
+
+
+// --------------------------------------------------
+// Main receive loop
+// --------------------------------------------------
+
+void loop()
+{
+    uint16_t frameLength = 0;
+
+    if (!receiveEthernetFrame(
+            frame,
+            &frameLength))
+        return;
+
+    // --------------------------------------------------
+    // Basic frame check
+    // --------------------------------------------------
+
+    if (frameLength < GOOSE_PDU_OFFSET + 2)
+        return;
+
+    // --------------------------------------------------
+    // Destination MAC filter
+    // --------------------------------------------------
+
+    if (!destinationMACMatches(frame)) {
+        return;
+    }
+
+    // Serial.println("Match !!!");
+
+    // --------------------------------------------------
+    // GOOSE parser
+    // --------------------------------------------------
+
+    GOOSEFrame goose;
+
+    if (!parseGOOSEFrame(frame, frameLength, &goose)) {
+        Serial.println("NO VALID DATA, INVESTIGATE");
+        // return;
+    }
+
+    // --------------------------------------------------
+    // APPID filter
+    // --------------------------------------------------
+
+    if (goose.appId != EXPECTED_APP_ID)
+        return;
+
+    // --------------------------------------------------
+    // Print Ethernet information
+    // --------------------------------------------------
+
+    printEthernetHeader(frame);
+
+    // --------------------------------------------------
+    // Print GOOSE information and allData
+    // --------------------------------------------------
+
+    printGOOSEFrame(goose);
+
+    // --------------------------------------------------
+    // Authentication
+    // --------------------------------------------------
+
+    GooseAuthConfig authConfig;
+
+    authConfig.algorithm =
+        AUTH_ALGORITHM;
+
+    authConfig.key =
+        hmacKey;
+
+    authConfig.keyLength =
+        HMAC_KEY_LENGTH;
+
+    GooseAuthResult authResult =
+        verifyGooseAuthentication(
+            goose,
+            authConfig
+        );
+
+    if (AUTH_ALGORITHM == GOOSE_AUTH_HMAC_SHA256) {
+
+        Serial.print("HMAC authentication: ");
+
+        if (authResult.authenticated)
+            Serial.println("VALID");
+        else
+            Serial.println("INVALID");
+
+        Serial.print("HMAC input offset: ");
+        Serial.println(
+            authResult.authenticationInputOffset
+        );
+
+        Serial.print("HMAC input length: ");
+        Serial.println(
+            authResult.authenticationInputLength
+        );
+    }
+
+    Serial.println();
+}
