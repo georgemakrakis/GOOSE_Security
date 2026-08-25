@@ -70,7 +70,7 @@ static uint32_t readGOOSEInteger(const uint8_t *buffer, uint16_t offset, uint16_
     return value;
 }
 
-bool parseGOOSEFrame(const uint8_t *frame, uint16_t frameLength, GOOSEFrame *goose)
+bool parseGOOSEFrame(const uint8_t *frame, uint16_t frameLength, GOOSEFrame *goose, int useVlanTag)
 {
     // To remove the leading 00 42 from the frame, 
     // possibly not consumed by w5500 in w5500.recv_data_processing(RAW_SOCKET, lengthBuffer, 2);
@@ -88,28 +88,53 @@ bool parseGOOSEFrame(const uint8_t *frame, uint16_t frameLength, GOOSEFrame *goo
     // Ethernet / VLAN / GOOSE header
     // --------------------------------------------------
 
-    uint16_t etherType =
-        ((uint16_t)frame[GOOSE_ETHERTYPE_OFFSET] << 8) |
-        frame[GOOSE_ETHERTYPE_OFFSET + 1];
+    // Serial.println("Frame len check done");
 
-    if (etherType != GOOSE_ETHERTYPE)
-        return false;
+    if (useVlanTag == 0) {
+        uint16_t etherType =
+                ((uint16_t)frame[GOOSE_ETHERTYPE_OFFSET - 4] << 8) |
+                frame[GOOSE_ETHERTYPE_OFFSET - 4 + 1];
 
-    goose->appId =
-        ((uint16_t)frame[GOOSE_APPID_OFFSET] << 8) |
-        frame[GOOSE_APPID_OFFSET + 1];
+        if (etherType != GOOSE_ETHERTYPE)
+            return false;
 
-    goose->gooseLength =
-        ((uint16_t)frame[GOOSE_LENGTH_OFFSET] << 8) |
-        frame[GOOSE_LENGTH_OFFSET + 1];
+        goose->appId =
+            ((uint16_t)frame[GOOSE_APPID_OFFSET - 4] << 8) |
+            frame[GOOSE_APPID_OFFSET - 4 + 1];
+
+        goose->gooseLength =
+            ((uint16_t)frame[GOOSE_LENGTH_OFFSET - 4] << 8) |
+            frame[GOOSE_LENGTH_OFFSET - 4 + 1];
+    }
+    else {
+        uint16_t etherType =
+            ((uint16_t)frame[GOOSE_ETHERTYPE_OFFSET] << 8) |
+            frame[GOOSE_ETHERTYPE_OFFSET + 1];
+
+        if (etherType != GOOSE_ETHERTYPE)
+            return false;
+
+        goose->appId =
+            ((uint16_t)frame[GOOSE_APPID_OFFSET] << 8) |
+            frame[GOOSE_APPID_OFFSET + 1];
+
+        goose->gooseLength =
+            ((uint16_t)frame[GOOSE_LENGTH_OFFSET] << 8) |
+            frame[GOOSE_LENGTH_OFFSET + 1];
+    }
 
     // --------------------------------------------------
     // GOOSE PDU
     // --------------------------------------------------
 
-    Serial.println("GOOSE PDU");
+    // Serial.println("GOOSE PDU");
 
-    goose->pduOffset = GOOSE_PDU_OFFSET;
+    if (useVlanTag == 0) {
+        goose->pduOffset = GOOSE_PDU_OFFSET - 4;
+    }
+    else {
+        goose->pduOffset = GOOSE_PDU_OFFSET;
+    }
 
     if (frame[goose->pduOffset] != GOOSE_PDU_TAG)
         return false;
@@ -133,10 +158,13 @@ bool parseGOOSEFrame(const uint8_t *frame, uint16_t frameLength, GOOSEFrame *goo
     // Parse GOOSE PDU fields
     // --------------------------------------------------
 
-    Serial.println("GOOSE PDU FIELDS");
+    // Serial.println("GOOSE PDU FIELDS");
 
     uint16_t pos = pduContentOffset;
     uint16_t pduEnd = pduContentOffset + pduLength;
+
+    // Manually adding the Extension bytes?
+    pduEnd += 56; 
 
     while (pos < pduEnd) {
 
@@ -150,7 +178,7 @@ bool parseGOOSEFrame(const uint8_t *frame, uint16_t frameLength, GOOSEFrame *goo
             return false;
         }
 
-        Serial.println("TLV OK");
+        // Serial.println("TLV !!!!!!!!!!!!!!!!");
 
         // --------------------------------------------------
         // stNum
@@ -160,7 +188,7 @@ bool parseGOOSEFrame(const uint8_t *frame, uint16_t frameLength, GOOSEFrame *goo
             goose->stNum =
                 readGOOSEInteger(frame, valueOffset, valueLength);
 
-            Serial.println(goose->stNum);
+            // Serial.println(goose->stNum);
         }
 
         // --------------------------------------------------
@@ -170,7 +198,7 @@ bool parseGOOSEFrame(const uint8_t *frame, uint16_t frameLength, GOOSEFrame *goo
         else if (tag == 0x86) {
             goose->sqNum =
                 readGOOSEInteger(frame, valueOffset, valueLength);
-            Serial.println(goose->sqNum);
+            // Serial.println(goose->sqNum);
         }
 
         // --------------------------------------------------
@@ -180,7 +208,7 @@ bool parseGOOSEFrame(const uint8_t *frame, uint16_t frameLength, GOOSEFrame *goo
         else if (tag == 0x8A) {
             goose->numDatSetEntries =
                 readGOOSEInteger(frame, valueOffset, valueLength);
-            Serial.println(goose->numDatSetEntries);
+            // Serial.println(goose->numDatSetEntries);
         }
 
         // --------------------------------------------------
@@ -197,72 +225,70 @@ bool parseGOOSEFrame(const uint8_t *frame, uint16_t frameLength, GOOSEFrame *goo
             // The AuthenticationValue extension should
             // immediately follow allData.
             uint16_t nextOffset = valueOffset + valueLength;
+            
+            // Serial.print("NEXT OFFSET, PDU_END: ");
+            // Serial.print(nextOffset);
+            // Serial.print(',');
+            // Serial.println(pduEnd);
+        }
+        else if (tag == GOOSE_AUTH_SEQUENCE_TAG) {
 
-            if (nextOffset < pduEnd) {
+            // Serial.print("NEXT TAG:");
+            // Serial.println(tag);
 
-                uint8_t nextTag;
-                uint16_t nextValueOffset;
-                uint16_t nextValueLength;
-                uint16_t nextTotalLength;
+            goose->hasAuthentication = true;
+            goose->extensionOffset = pos;
+            goose->extensionLength = totalLength;
 
-                if (readTLV(frame, pduEnd, nextOffset, &nextTag, &nextValueOffset, &nextValueLength, &nextTotalLength)) {
+            // Search inside the extension for A4.
+            uint16_t authPos = valueOffset;
+            uint16_t authEnd = valueOffset + valueLength;
 
-                    if (nextTag == GOOSE_AUTH_SEQUENCE_TAG) {
+            while (authPos < authEnd) {
 
-                        goose->hasAuthentication = true;
-                        goose->extensionOffset = nextOffset;
-                        goose->extensionLength = nextTotalLength;
+                uint8_t authTag;
+                uint16_t authValueOffset;
+                uint16_t authValueLength;
+                uint16_t authTotalLength;
 
-                        // Search inside the extension for A4.
-                        uint16_t authPos = nextValueOffset;
-                        uint16_t authEnd = nextValueOffset + nextValueLength;
+                if (!readTLV(frame, authEnd, authPos, &authTag, &authValueOffset, &authValueLength, &authTotalLength))
+                    return false;
 
-                        while (authPos < authEnd) {
+                if (authTag == GOOSE_AUTH_VALUE_TAG) {
 
-                            uint8_t authTag;
-                            uint16_t authValueOffset;
-                            uint16_t authValueLength;
-                            uint16_t authTotalLength;
+                    // Search inside AuthenticationValue.
+                    uint16_t avPos = authValueOffset;
+                    uint16_t avEnd = authValueOffset + authValueLength;
 
-                            if (!readTLV(frame, authEnd, authPos, &authTag, &authValueOffset, &authValueLength, &authTotalLength))
-                                return false;
+                    while (avPos < avEnd) {
 
-                            if (authTag == GOOSE_AUTH_VALUE_TAG) {
+                        uint8_t avTag;
+                        uint16_t avValueOffset;
+                        uint16_t avValueLength;
+                        uint16_t avTotalLength;
 
-                                // Search inside AuthenticationValue.
-                                uint16_t avPos = authValueOffset;
-                                uint16_t avEnd = authValueOffset + authValueLength;
+                        if (!readTLV(frame, avEnd, avPos, &avTag, &avValueOffset, &avValueLength, &avTotalLength))
+                            return false;
 
-                                while (avPos < avEnd) {
+                        if (avTag == GOOSE_AUTH_TAG) {
 
-                                    uint8_t avTag;
-                                    uint16_t avValueOffset;
-                                    uint16_t avValueLength;
-                                    uint16_t avTotalLength;
+                            goose->authenticationValueOffset =
+                                avValueOffset;
 
-                                    if (!readTLV(frame, avEnd, avPos, &avTag, &avValueOffset, &avValueLength, &avTotalLength))
-                                        return false;
+                            goose->authenticationValueLength =
+                                avValueLength;
 
-                                    if (avTag == GOOSE_AUTH_TAG) {
-
-                                        goose->authenticationValueOffset =
-                                            avValueOffset;
-
-                                        goose->authenticationValueLength =
-                                            avValueLength;
-
-                                        break;
-                                    }
-
-                                    avPos += avTotalLength;
-                                }
-                            }
-
-                            authPos += authTotalLength;
+                            break;
                         }
+
+                        avPos += avTotalLength;
                     }
                 }
+
+                authPos += authTotalLength;
             }
+
+            Serial.println("Done Auth Part");
         }
 
         pos += totalLength;
@@ -271,8 +297,8 @@ bool parseGOOSEFrame(const uint8_t *frame, uint16_t frameLength, GOOSEFrame *goo
     goose->frame = frame;
     goose->frameLength = frameLength;
 
-    Serial.print("allDataLen:");
-    Serial.println(goose->allDataLength);
+    // Serial.print("allDataLen:");
+    // Serial.println(goose->allDataLength);
 
     return goose->allDataLength > 0;
 }

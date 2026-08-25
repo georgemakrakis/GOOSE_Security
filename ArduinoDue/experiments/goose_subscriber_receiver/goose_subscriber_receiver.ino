@@ -36,7 +36,7 @@ IPAddress ip(192, 168, 0, 4);
 // GOOSE configuration
 // --------------------------------------------------
 
-#define EXPECTED_APP_ID 0x1000
+#define EXPECTED_APP_ID 0x03E8
 
 uint8_t expectedDestinationMAC[6] = {
     0x01,
@@ -54,14 +54,14 @@ uint8_t expectedDestinationMAC[6] = {
 // --------------------------------------------------
 
 const uint8_t hmacKey[] = {
-    0xB2, 0x60, 0x74, 0x47,
-    0x91, 0xFC, 0x34, 0x90,
-    0xF8, 0xCE, 0x45, 0x53,
-    0x45, 0xE1, 0xEB, 0x9D,
-    0x16, 0x72, 0x3E, 0x79,
-    0x9A, 0x6E, 0xBC, 0xCC,
-    0x6F, 0x7B, 0x63, 0x0F,
-    0x14, 0xCC, 0xDF, 0x5B
+    0x00, 0x01, 0x02, 0x03,
+    0x04, 0x05, 0x06, 0x07,
+    0x08, 0x09, 0x0A, 0x0B,
+    0x0C, 0x0D, 0x0E, 0x0F,
+    0x10, 0x11, 0x12, 0x13,
+    0x14, 0x15, 0x16, 0x17,
+    0x18, 0x19, 0x1A, 0x1B,
+    0x1C, 0x1D, 0x1E, 0x1F
 };
 
 #define HMAC_KEY_LENGTH sizeof(hmacKey)
@@ -72,9 +72,9 @@ const uint8_t hmacKey[] = {
 // Uncomment ONE.
 // --------------------------------------------------
 
-#define AUTH_ALGORITHM GOOSE_AUTH_NONE
+// #define AUTH_ALGORITHM GOOSE_AUTH_NONE
 
-// #define AUTH_ALGORITHM GOOSE_AUTH_HMAC_SHA256
+#define AUTH_ALGORITHM GOOSE_AUTH_HMAC_SHA256
 
 
 // --------------------------------------------------
@@ -225,6 +225,11 @@ bool destinationMACMatches(const uint8_t *frame)
 
 void printEthernetHeader(const uint8_t *frame)
 {
+    // To remove the leading 00 42 from the frame, 
+    // possibly not consumed by w5500 in w5500.recv_data_processing(RAW_SOCKET, lengthBuffer, 2);
+    
+    frame = frame + 2;
+
     Serial.print("Destination MAC: ");
 
     for (uint8_t i = 0; i < 6; i++) {
@@ -361,17 +366,28 @@ void loop()
 
     GOOSEFrame goose;
 
-    if (!parseGOOSEFrame(frame, frameLength, &goose)) {
+    // To remove the leading 00 42 from the frame len, 
+    // possibly not consumed by w5500 in w5500.recv_data_processing(RAW_SOCKET, lengthBuffer, 2);
+    frameLength -= 2;
+
+    int useVlanTag = 0;
+    if (!parseGOOSEFrame(frame, frameLength, &goose, useVlanTag)) {
         Serial.println("NO VALID DATA, INVESTIGATE");
         // return;
     }
+
+    Serial.print("FRAME LEN: ");
+    Serial.println(frameLength);
 
     // --------------------------------------------------
     // APPID filter
     // --------------------------------------------------
 
-    if (goose.appId != EXPECTED_APP_ID)
+    if (goose.appId != EXPECTED_APP_ID){
+        Serial.print("APPID ISSUE, CURRENT ONE: ");
+        Serial.println(goose.appId);
         return;
+    }
 
     // --------------------------------------------------
     // Print Ethernet information
@@ -403,7 +419,8 @@ void loop()
     GooseAuthResult authResult =
         verifyGooseAuthentication(
             goose,
-            authConfig
+            authConfig,
+            useVlanTag
         );
 
     if (AUTH_ALGORITHM == GOOSE_AUTH_HMAC_SHA256) {

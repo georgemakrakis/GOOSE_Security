@@ -25,6 +25,6 @@ struct GooseAuthResult {
     uint16_t authenticationValueLength;
 };
 
-GooseAuthResult verifyGooseAuthentication(const GOOSEFrame &goose, const GooseAuthConfig &config);
+GooseAuthResult verifyGooseAuthentication(const GOOSEFrame &goose, const GooseAuthConfig &config, int useVlanTag);
 
 #endif

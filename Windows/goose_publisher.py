@@ -18,17 +18,12 @@ goose_pdu = (
     b"\x81\x03\x00\x00\x00"
 )
 
-# Static Extension part for GOOSE Auth
-raw_extension = b""
-
 # Calculate Total Length (APPID 2b + Length 2b + Reserved 4b + PDU)
-total_length = 2 + 2 + 4 + len(goose_pdu) + len(raw_extension)
+total_length = 2 + 2 + 4 + len(goose_pdu)
 
 # Pack binary header: > (Big Endian), H (unsigned short)
 header = struct.pack(">HH", app_id, total_length) + reserved
 goose_frame_payload = header + goose_pdu
-
-goose_frame_payload = goose_frame_payload + raw_extension
 
 # 3. Construct Layer 2 Frame
 src_mac = "34:29:8F:73:05:8F"

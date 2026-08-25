@@ -9,11 +9,15 @@
 #define GOOSE_VLAN_HEADER_LENGTH 4
 
 #define GOOSE_ETHERTYPE_OFFSET 16
+// #define GOOSE_ETHERTYPE_OFFSET 12 //-4 of the above to remove the VLAN HEADER
+
 #define GOOSE_APPID_OFFSET 18
 #define GOOSE_LENGTH_OFFSET 20
 #define GOOSE_RESERVED1_OFFSET 22
 #define GOOSE_RESERVED2_OFFSET 24
+
 #define GOOSE_PDU_OFFSET 26
+// #define GOOSE_PDU_OFFSET 22 //-4 of the above to remove the VLAN HEADER
 
 #define GOOSE_ETHERTYPE 0x88B8
 
@@ -49,7 +53,7 @@ struct GOOSEFrame {
     bool hasAuthentication;
 };
 
-bool parseGOOSEFrame(const uint8_t *frame, uint16_t frameLength, GOOSEFrame *goose);
+bool parseGOOSEFrame(const uint8_t *frame, uint16_t frameLength, GOOSEFrame *goose, int useVlanTag);
 
 bool printGOOSEFrame(const GOOSEFrame &goose);
 
