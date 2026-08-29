@@ -1,5 +1,8 @@
 #include "goose_auth.h"
 #include "HMAC_SHA256_Auth.h"
+#include "Blake2b_Auth.h"
+#include "Blake2s_Auth.h"
+#include "Ascon_Auth.h"
 
 GooseAuthResult verifyGooseAuthentication(const GOOSEFrame &goose, const GooseAuthConfig &config, int userVlanTag)
 {
@@ -26,7 +29,10 @@ GooseAuthResult verifyGooseAuthentication(const GOOSEFrame &goose, const GooseAu
         return result;
     }
 
-    if (config.algorithm != GOOSE_AUTH_HMAC_SHA256) {
+    if (config.algorithm != GOOSE_AUTH_HMAC_SHA256 && 
+            config.algorithm != GOOSE_AUTH_BLAKE2b && 
+            config.algorithm != GOOSE_AUTH_BLAKE2s && 
+            config.algorithm != GOOSE_AUTH_ASCON) {
         Serial.println("ISSUE WITH NON-COMPATIBLE ALGO");
         return result;
     }
@@ -36,7 +42,10 @@ GooseAuthResult verifyGooseAuthentication(const GOOSEFrame &goose, const GooseAu
         return result;
     }
 
-    if (goose.authenticationValueLength != HMAC_SHA256_TAG_SIZE){
+    if (goose.authenticationValueLength != HMAC_SHA256_TAG_SIZE &&
+            goose.authenticationValueLength != BLAKE2B_AUTH_TAG_SIZE &&
+            goose.authenticationValueLength != BLAKE2S_AUTH_TAG_SIZE &&
+            goose.authenticationValueLength != ASCON_AUTH_TAG_SIZE){
         Serial.println("ISSUE WITH AUTH VALUE LENGTH");
         return result;
     }
@@ -99,14 +108,55 @@ GooseAuthResult verifyGooseAuthentication(const GOOSEFrame &goose, const GooseAu
         goose.frame +
         goose.authenticationValueOffset;
 
-    result.authenticated =
-        verifyHMACSHA256(
-            authenticationInput,
-            result.authenticationInputLength,
-            config.key,
-            config.keyLength,
-            receivedTag
-        );
+    if (config.algorithm == GOOSE_AUTH_HMAC_SHA256)
+    {
+        result.authenticated =
+            verifyHMACSHA256(
+                authenticationInput,
+                result.authenticationInputLength,
+                config.key,
+                config.keyLength,
+                receivedTag
+            );
+    }
+    else if (config.algorithm == GOOSE_AUTH_BLAKE2b)
+    {   
+        uint8_t calculatedTag[BLAKE2B_AUTH_TAG_SIZE];
+
+        calculateBLAKE2b(
+                authenticationInput,
+                result.authenticationInputLength,
+                config.key,
+                config.keyLength,
+                calculatedTag
+            );
+
+        result.authenticated = constantTimeEqual_BLAKE2b(receivedTag, calculatedTag, BLAKE2B_AUTH_TAG_SIZE);
+        
+    }
+    else if (config.algorithm == GOOSE_AUTH_BLAKE2s)
+    {
+        uint8_t calculatedTag[BLAKE2S_AUTH_TAG_SIZE];
+
+        calculateBLAKE2s(
+                authenticationInput,
+                result.authenticationInputLength,
+                config.key,
+                config.keyLength,
+                calculatedTag
+            );
+
+        result.authenticated = constantTimeEqual_BLAKE2s(receivedTag, calculatedTag, BLAKE2S_AUTH_TAG_SIZE);
+        
+    }
+    else if (config.algorithm == GOOSE_AUTH_ASCON)
+    {   
+        result.authenticated = false;
+        if (verifyASCON (authenticationInput, result.authenticationInputLength, config.key, const_cast<uint8_t*>(receivedTag)) == 0)
+        {
+            result.authenticated = true;
+        }
+    }
 
     return result;
 }

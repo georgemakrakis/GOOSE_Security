@@ -63,6 +63,7 @@ struct sGoosePublisher {
     int extensionLength;
     char* cryptoAlgo;
     char filename[70];
+    int useVlanTag;
 
     char* goID;
     char* goCBRef;
@@ -77,6 +78,19 @@ struct sGoosePublisher {
 
     MmsValue* timestamp; /* time when stNum is increased */
 };
+
+
+void
+GoosePublisher_setVlanUsage(GoosePublisher self, int useVlanTag)
+{
+    self->useVlanTag = useVlanTag;
+}
+
+int
+GoosePublisher_getVlanUsage(GoosePublisher self)
+{
+    return self->useVlanTag;
+}
 
 void
 GoosePublisher_setCryptoAlgo(GoosePublisher self, const char* cryptoAlgo)
@@ -118,11 +132,13 @@ GoosePublisher_setLogFile(GoosePublisher self, int dataSetEntries){
 }
 
 GoosePublisher
-GoosePublisher_createEx(CommParameters* parameters, const char* interfaceID, bool useVlanTag, const char * cryptoAlgo, int dataSetEntries)
+GoosePublisher_createEx(CommParameters* parameters, const char* interfaceID, int useVlanTag, const char * cryptoAlgo, int dataSetEntries)
 {
     GoosePublisher self = (GoosePublisher) GLOBAL_CALLOC(1, sizeof(struct sGoosePublisher));
 
     if (self) {
+
+        GoosePublisher_setVlanUsage(self, useVlanTag);
 
         GoosePublisher_setCryptoAlgo(self, cryptoAlgo);
 
@@ -618,8 +634,16 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
         self->buffer[lengthIndex + 2] = 0x00;
         self->buffer[lengthIndex + 3] = extensionLength + totalLengthOffset;
 
-        unsigned char *message = self->buffer + 16;
-        int dataLength = bufPos + self->payloadStart - 16;
+        int tagDataOffset = 0;
+        printf("VLAN USAGE: %d \n", GoosePublisher_getVlanUsage(self));
+        if (GoosePublisher_getVlanUsage(self) == 0) {
+            tagDataOffset = 12;
+        }
+        else {
+            tagDataOffset = 16;
+        }
+        unsigned char *message = self->buffer + tagDataOffset;
+        int dataLength = bufPos + self->payloadStart - tagDataOffset;
 
         // Allocate memory for hash and MAC
         hash = (unsigned char *)malloc(mac_bytes_size);
@@ -630,11 +654,11 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
             return -1;
         }
 
-        // printf("Message is: \n");
-        // for(int i = 0; i < dataLength; i++){
-        //     printf("%.2x", message[i]);
-        // }
-        // printf(" for size %d \n", dataLength);
+        printf("Message is: \n");
+        for(int i = 0; i < dataLength; i++){
+            printf("%.2x", message[i]);
+        }
+        printf(" for size %d \n", dataLength);
 
         // Calculate hash based on algorithm
 

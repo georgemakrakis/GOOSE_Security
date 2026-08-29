@@ -20,14 +20,14 @@ bool calculateHMACSHA256(const uint8_t *data, uint16_t dataLength, const uint8_t
 
 bool verifyHMACSHA256(const uint8_t *data, uint16_t dataLength, const uint8_t *key, uint16_t keyLength, const uint8_t *expectedTag)
 {
-    Serial.println("Calculated Tag Over Data: ");
-    for (uint16_t i = 0; i < dataLength ; i++) { 
-        if (data[i] < 0x10) {
-            Serial.print("0"); // Leading zero for single-digit hex
-        }
-        Serial.print(data[i], HEX);
-    }
-    Serial.println();
+    // Serial.println("Calculated Tag Over Data: ");
+    // for (uint16_t i = 0; i < dataLength ; i++) { 
+    //     if (data[i] < 0x10) {
+    //         Serial.print("0"); // Leading zero for single-digit hex
+    //     }
+    //     Serial.print(data[i], HEX);
+    // }
+    // Serial.println();
 
     uint8_t calculatedTag[HMAC_SHA256_TAG_SIZE];
 
@@ -48,6 +48,15 @@ bool verifyHMACSHA256(const uint8_t *data, uint16_t dataLength, const uint8_t *k
     //     Serial.print(expectedTag[i]);
     //     Serial.println();
     // }
+
+    // Serial.print("Calculated Tag: ");
+    // for (uint16_t i = 0; i < HMAC_SHA256_TAG_SIZE; i++) { 
+    //     if (calculatedTag[i] < 0x10) {
+    //         Serial.print("0"); // Leading zero for single-digit hex
+    //     }
+    //     Serial.print(calculatedTag[i], HEX);
+    // }
+    // Serial.println();
 
     for (uint16_t i = 0; i < HMAC_SHA256_TAG_SIZE; i++)
         difference |= calculatedTag[i] ^ expectedTag[i];

@@ -7,6 +7,9 @@
 
 #define GOOSE_AUTH_NONE 0
 #define GOOSE_AUTH_HMAC_SHA256 1
+#define GOOSE_AUTH_BLAKE2b 2
+#define GOOSE_AUTH_BLAKE2s 3
+#define GOOSE_AUTH_ASCON 4
 
 struct GooseAuthConfig {
     uint8_t algorithm;

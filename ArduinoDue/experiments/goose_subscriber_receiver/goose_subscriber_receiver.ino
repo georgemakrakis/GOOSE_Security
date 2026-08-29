@@ -53,18 +53,29 @@ uint8_t expectedDestinationMAC[6] = {
 // Same key as the publisher.
 // --------------------------------------------------
 
-const uint8_t hmacKey[] = {
-    0x00, 0x01, 0x02, 0x03,
-    0x04, 0x05, 0x06, 0x07,
-    0x08, 0x09, 0x0A, 0x0B,
-    0x0C, 0x0D, 0x0E, 0x0F,
-    0x10, 0x11, 0x12, 0x13,
-    0x14, 0x15, 0x16, 0x17,
-    0x18, 0x19, 0x1A, 0x1B,
-    0x1C, 0x1D, 0x1E, 0x1F
+const uint8_t key[] = {
+    0xb2, 0x60, 0x74, 0x47, 
+    0x91, 0xfc, 0x34, 0x90, 
+    0xf8, 0xce, 0x45, 0x53, 
+    0x45, 0xe1, 0xeb, 0x9d, 
+    0x16, 0x72, 0x3e, 0x79, 
+    0x9a, 0x6e, 0xbc, 0xcc, 
+    0x6f, 0x7b, 0x63, 0x0f, 
+    0x14, 0xcc, 0xdf, 0x5b
 };
 
-#define HMAC_KEY_LENGTH sizeof(hmacKey)
+// {
+//     0x00, 0x01, 0x02, 0x03,
+//     0x04, 0x05, 0x06, 0x07,
+//     0x08, 0x09, 0x0A, 0x0B,
+//     0x0C, 0x0D, 0x0E, 0x0F,
+//     0x10, 0x11, 0x12, 0x13,
+//     0x14, 0x15, 0x16, 0x17,
+//     0x18, 0x19, 0x1A, 0x1B,
+//     0x1C, 0x1D, 0x1E, 0x1F
+// };
+
+#define KEY_LENGTH sizeof(key)
 
 // --------------------------------------------------
 // Authentication choice
@@ -73,8 +84,10 @@ const uint8_t hmacKey[] = {
 // --------------------------------------------------
 
 // #define AUTH_ALGORITHM GOOSE_AUTH_NONE
-
-#define AUTH_ALGORITHM GOOSE_AUTH_HMAC_SHA256
+// #define AUTH_ALGORITHM GOOSE_AUTH_HMAC_SHA256
+// #define AUTH_ALGORITHM GOOSE_AUTH_BLAKE2b
+// #define AUTH_ALGORITHM GOOSE_AUTH_BLAKE2s
+#define AUTH_ALGORITHM GOOSE_AUTH_ASCON 
 
 
 // --------------------------------------------------
@@ -411,10 +424,10 @@ void loop()
         AUTH_ALGORITHM;
 
     authConfig.key =
-        hmacKey;
+        key;
 
     authConfig.keyLength =
-        HMAC_KEY_LENGTH;
+        KEY_LENGTH;
 
     GooseAuthResult authResult =
         verifyGooseAuthentication(
@@ -423,21 +436,21 @@ void loop()
             useVlanTag
         );
 
-    if (AUTH_ALGORITHM == GOOSE_AUTH_HMAC_SHA256) {
+    if (AUTH_ALGORITHM != GOOSE_AUTH_NONE) {
 
-        Serial.print("HMAC authentication: ");
+        Serial.print("Authentication: ");
 
         if (authResult.authenticated)
             Serial.println("VALID");
         else
             Serial.println("INVALID");
 
-        Serial.print("HMAC input offset: ");
+        Serial.print("Tag/MAC input offset: ");
         Serial.println(
             authResult.authenticationInputOffset
         );
 
-        Serial.print("HMAC input length: ");
+        Serial.print("Tag input length: ");
         Serial.println(
             authResult.authenticationInputLength
         );

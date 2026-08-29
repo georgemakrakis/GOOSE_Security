@@ -65,7 +65,7 @@ GoosePublisher_create(CommParameters* parameters, const char* interfaceID, const
  * \param useVlanTag enable or disable the usage of VLAN tags in GOOSE messages
  */
 LIB61850_API GoosePublisher
-GoosePublisher_createEx(CommParameters* parameters, const char* interfaceID, bool useVlanTag, const char* cryptoAlgo, int dataSetEntries);
+GoosePublisher_createEx(CommParameters* parameters, const char* interfaceID, int useVlanTag, const char* cryptoAlgo, int dataSetEntries);
 
 /**
  * \brief Release all resources of the GoosePublisher instance
