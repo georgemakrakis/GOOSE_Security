@@ -3,8 +3,8 @@
 #include <Arduino.h>
 
 extern "C" {
-#include "ascon-files/api.h"
-#include "ascon-files/crypto_auth.h"
+#include "api.h"
+#include "crypto_auth.h"
 }
 
 // extern "C" {
