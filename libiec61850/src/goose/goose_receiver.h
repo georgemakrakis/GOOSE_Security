@@ -199,6 +199,12 @@ GooseReceiver_getCryptoAlgo(GooseReceiver self);
 LIB61850_API void 
 GooseReceiver_setLogFile(GooseReceiver self, int dataSetEntries);
 
+LIB61850_API void 
+GooseReceiver_setVlanUsage(GooseReceiver self, int useVlanTag);
+
+LIB61850_API int
+GooseReceiver_getVlanUsage(GooseReceiver self);
+
 /**@}*/
 
 #ifdef __cplusplus

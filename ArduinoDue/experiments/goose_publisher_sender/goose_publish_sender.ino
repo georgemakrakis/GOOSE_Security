@@ -1,3 +1,9 @@
+// #define AUTH_ALGORITHM GOOSE_AUTH_NONE
+#define AUTH_ALGORITHM GOOSE_AUTH_HMAC_SHA256
+// #define AUTH_ALGORITHM GOOSE_AUTH_BLAKE2b
+// #define AUTH_ALGORITHM GOOSE_AUTH_BLAKE2s
+// #define AUTH_ALGORITHM GOOSE_AUTH_ASCON 
+
 #include <SPI.h>
 #include <Ethernet2.h>
 
@@ -5,239 +11,168 @@
 #include "goose_auth.h"
 
 // --------------------------------------------------
-// Authentication choice
-//
-// Uncomment ONE.
+// W5500
 // --------------------------------------------------
-
-// #define AUTH_ALGORITHM GOOSE_AUTH_NONE
-#define AUTH_ALGORITHM GOOSE_AUTH_HMAC_SHA256
-// #define AUTH_ALGORITHM GOOSE_AUTH_BLAKE2b
-// #define AUTH_ALGORITHM GOOSE_AUTH_BLAKE2s
-// #define AUTH_ALGORITHM GOOSE_AUTH_ASCON 
 
 #define RAW_SOCKET 0
 
-byte mac[] = {
-    0xA8, 0x61, 0x0A, 0xAF, 0x16, 0x34
+// --------------------------------------------------
+// Arduino Due Ethernet MAC
+// --------------------------------------------------
+
+uint8_t mac[] = {
+    0xA8,
+    0x61,
+    0x0A,
+    0xAF,
+    0x16,
+    0x34
 };
 
 IPAddress ip(192, 168, 0, 5);
 
-const uint8_t key[] = {
-    0xb2, 0x60, 0x74, 0x47, 
-    0x91, 0xfc, 0x34, 0x90, 
-    0xf8, 0xce, 0x45, 0x53, 
-    0x45, 0xe1, 0xeb, 0x9d, 
-    0x16, 0x72, 0x3e, 0x79, 
-    0x9a, 0x6e, 0xbc, 0xcc, 
-    0x6f, 0x7b, 0x63, 0x0f, 
-    0x14, 0xcc, 0xdf, 0x5b
+// --------------------------------------------------
+// GOOSE configuration
+// --------------------------------------------------
+
+GOOSEConfig gooseConfig;
+
+// --------------------------------------------------
+// Authentication key
+// --------------------------------------------------
+
+uint8_t key[] = {
+    0xB2, 0x60, 0x74, 0x47,
+    0x91, 0xFC, 0x34, 0x90,
+    0xF8, 0xCE, 0x45, 0x53,
+    0x45, 0xE1, 0xEB, 0x9D,
+    0x16, 0x72, 0x3E, 0x79,
+    0x9A, 0x6E, 0xBC, 0xCC,
+    0x6F, 0x7B, 0x63, 0x0F,
+    0x14, 0xCC, 0xDF, 0x5B
 };
 
-// {
-//     0x00, 0x01, 0x02, 0x03,
-//     0x04, 0x05, 0x06, 0x07,
-//     0x08, 0x09, 0x0A, 0x0B,
-//     0x0C, 0x0D, 0x0E, 0x0F,
-//     0x10, 0x11, 0x12, 0x13,
-//     0x14, 0x15, 0x16, 0x17,
-//     0x18, 0x19, 0x1A, 0x1B,
-//     0x1C, 0x1D, 0x1E, 0x1F
-// };
+// --------------------------------------------------
+// Select VLAN
+//
+// 0 = no VLAN
+// 1 = 802.1Q VLAN
+// --------------------------------------------------
+
+#define USE_VLAN_TAG 0
+
+// --------------------------------------------------
+// Frame buffer
+// --------------------------------------------------
 
 uint8_t frame[600];
 
+// --------------------------------------------------
+// Send raw Ethernet frame
+// --------------------------------------------------
 
-bool sendEthernetFrame(uint8_t *frame, uint16_t length) {
-   // Ethernet frame must be at least 60 bytes
-  // (not including the 4-byte FCS)
-  if (length < 60) {
-    Serial.println("ERROR: Ethernet frame must be >= 60 bytes");
-    return false;
-  }
+bool sendEthernetFrame(uint8_t *frame, uint16_t length)
+{
+    if (length < 60) {
 
-  // Check that enough TX buffer space is available
-  uint16_t freeSize = w5500.getTXFreeSize(RAW_SOCKET);
+        Serial.println(
+            "ERROR: Ethernet frame must be >= 60 bytes"
+        );
 
-  Serial.print("TX free space: ");
-  Serial.println(freeSize);
-
-  if (freeSize < length) {
-    Serial.println("ERROR: Not enough TX buffer space");
-    return false;
-  }
-
-  // Copy frame into W5500 TX buffer
-  w5500.send_data_processing(
-    RAW_SOCKET,
-    frame,
-    length
-  );
-
-  // SEND_MAC = 0x21
-  w5500.execCmdSn(
-    RAW_SOCKET,
-    Sock_SEND_MAC
-  );
-
-  // Wait until transmission completes
-  while (true) {
-
-    uint8_t ir = w5500.readSnIR(RAW_SOCKET);
-
-    if (ir & SnIR::SEND_OK) {
-
-      // Clear SEND_OK interrupt
-      w5500.writeSnIR(
-        RAW_SOCKET,
-        SnIR::SEND_OK
-      );
-
-      return true;
+        return false;
     }
 
-    if (ir & SnIR::TIMEOUT) {
+    uint16_t freeSize =
+        w5500.getTXFreeSize(
+            RAW_SOCKET
+        );
 
-      Serial.println("ERROR: W5500 transmission timeout");
+    if (freeSize < length) {
 
-      // Clear SEND_OK + TIMEOUT
-      w5500.writeSnIR(
-        RAW_SOCKET,
-        SnIR::SEND_OK | SnIR::TIMEOUT
-      );
+        Serial.println(
+            "ERROR: Not enough TX buffer space"
+        );
 
-      return false;
+        return false;
     }
-  }
+
+    // --------------------------------------------------
+    // Copy frame into W5500 TX buffer
+    // --------------------------------------------------
+
+    w5500.send_data_processing(
+        RAW_SOCKET,
+        frame,
+        length
+    );
+
+    // --------------------------------------------------
+    // Send MACRAW frame
+    // --------------------------------------------------
+
+    w5500.execCmdSn(
+        RAW_SOCKET,
+        Sock_SEND_MAC
+    );
+
+    // --------------------------------------------------
+    // Wait for result
+    // --------------------------------------------------
+
+    while (true) {
+
+        uint8_t ir =
+            w5500.readSnIR(
+                RAW_SOCKET
+            );
+
+        if (ir & SnIR::SEND_OK) {
+
+            w5500.writeSnIR(
+                RAW_SOCKET,
+                SnIR::SEND_OK
+            );
+
+            return true;
+        }
+
+        if (ir & SnIR::TIMEOUT) {
+
+            Serial.println(
+                "ERROR: W5500 transmission timeout"
+            );
+
+            w5500.writeSnIR(
+                RAW_SOCKET,
+                SnIR::SEND_OK |
+                SnIR::TIMEOUT
+            );
+
+            return false;
+        }
+    }
 }
 
-void setup()
+// --------------------------------------------------
+// Print frame
+// --------------------------------------------------
+
+void printFrame(uint8_t *frame, uint16_t length)
 {
-    Serial.begin(115200);
-
-    delay(1000);
-
     Serial.println();
-    Serial.println("================================");
-    Serial.println("GOOSE Authentication Experiment");
-    Serial.println("================================");
+    Serial.print("Frame length: ");
+    Serial.println(length);
 
-    Ethernet.begin(mac, ip, 77);
-
-    Serial.println("Ethernet/W5500 initialized");
-
-    // --------------------------------------------------
-    // Configure MACRAW socket
-    // --------------------------------------------------
-
-    w5500.execCmdSn(RAW_SOCKET, Sock_CLOSE);
-
-    w5500.writeSnMR(RAW_SOCKET, SnMR::MACRAW);
-
-    w5500.execCmdSn(RAW_SOCKET, Sock_OPEN);
-
-    uint8_t status = w5500.readSnSR(RAW_SOCKET);
-
-    if (status != SnSR::MACRAW) {
-        Serial.println("ERROR: MACRAW socket failed");
-        return;
-    }
-
-    Serial.println("MACRAW socket ready");
-
-    // --------------------------------------------------
-    // GOOSE configuration
-    // --------------------------------------------------
-
-    GOOSEConfig gooseConfig;
-
-    uint8_t destinationMAC[] = {
-        0x01, 0x0C, 0xCD,
-        0x01, 0x00, 0x01
-    };
-
-    memcpy(gooseConfig.destinationMAC, destinationMAC, 6);
-    memcpy(gooseConfig.sourceMAC, mac, 6);
-
-    gooseConfig.appId = 0x03e8;
-    int useVlanTag = 0;
-    gooseConfig.vlanId = 0;
-    gooseConfig.vlanPriority = 4;
-
-    // --------------------------------------------------
-    // Create normal GOOSE frame
-    // --------------------------------------------------
-
-    uint16_t frameLength = createGOOSEFrame(frame, sizeof(frame), gooseConfig, useVlanTag);
-
-    if (frameLength == 0) {
-        Serial.println("ERROR: GOOSE frame creation failed");
-        return;
-    }
-
-    Serial.print("GOOSE frame before authentication: ");
-    Serial.println(frameLength);
-
-    // --------------------------------------------------
-    // Authentication configuration
-    // --------------------------------------------------
-
-    GooseAuthConfig authConfig;
-
-    authConfig.algorithm = AUTH_ALGORITHM;
-
-    authConfig.key = key;
-    authConfig.keyLength = sizeof(key);
-
-    GooseAuthResult authResult =
-        addGooseAuthentication(frame, frameLength, sizeof(frame), authConfig, useVlanTag);
-
-    if (!authResult.success) {
-
-        Serial.println("ERROR: Authentication failed");
-
-        return;
-    }
-
-    frameLength += authResult.extensionLength;
-
-    Serial.print("GOOSE frame AFTER authentication: ");
-    Serial.println(frameLength);
-
-    Serial.print("Extension offset: ");
-    Serial.println(authResult.extensionOffset);
-
-    Serial.print("Extension length: ");
-    Serial.println(authResult.extensionLength);
-
-    Serial.print("Authentication value offset: ");
-    Serial.println(authResult.authenticationValueOffset);
-
-    Serial.print("Authentication value length: ");
-    Serial.println(authResult.authenticationValueLength);
-
-    // --------------------------------------------------
-    // Send
-    // --------------------------------------------------
-
-    if (sendEthernetFrame(frame, frameLength))
-        Serial.println("GOOSE sent successfully");
-    else
-        Serial.println("GOOSE transmission failed");
-
-    // --------------------------------------------------
-    // Debug
-    // --------------------------------------------------
-
-    Serial.println("Frame:");
-
-    for (uint16_t i = 0; i < frameLength; i++) {
+    for (uint16_t i = 0; i < length; i++) {
 
         if (frame[i] < 0x10)
             Serial.print("0");
 
-        Serial.print(frame[i], HEX);
+        Serial.print(
+            frame[i],
+            HEX
+        );
+
         Serial.print(" ");
 
         if ((i + 1) % 16 == 0)
@@ -247,6 +182,344 @@ void setup()
     Serial.println();
 }
 
-void loop()
+// --------------------------------------------------
+// Setup
+// --------------------------------------------------
+
+void setup()
 {
+    Serial.begin(115200);
+
+    delay(1000);
+
+    Serial.println();
+    Serial.println(
+        "================================"
+    );
+    Serial.println(
+        "Arduino Due GOOSE Publisher"
+    );
+    Serial.println(
+        "================================"
+    );
+
+    // --------------------------------------------------
+    // Initialize Ethernet
+    // --------------------------------------------------
+
+    Ethernet.begin(
+        mac,
+        ip,
+        77
+    );
+
+    Serial.println(
+        "Ethernet/W5500 initialized"
+    );
+
+    // --------------------------------------------------
+    // Configure MACRAW socket
+    // --------------------------------------------------
+
+    Serial.println(
+        "Configuring Socket 0 as MACRAW..."
+    );
+
+    w5500.execCmdSn(
+        RAW_SOCKET,
+        Sock_CLOSE
+    );
+
+    w5500.writeSnMR(
+        RAW_SOCKET,
+        SnMR::MACRAW
+    );
+
+    w5500.execCmdSn(
+        RAW_SOCKET,
+        Sock_OPEN
+    );
+
+    uint8_t status =
+        w5500.readSnSR(
+            RAW_SOCKET
+        );
+
+    Serial.print(
+        "Socket 0 status = 0x"
+    );
+
+    Serial.println(
+        status,
+        HEX
+    );
+
+    if (status != SnSR::MACRAW) {
+
+        Serial.println(
+            "ERROR: Socket 0 is NOT in MACRAW mode"
+        );
+
+        return;
+    }
+
+    Serial.println(
+        "Socket 0 is in MACRAW mode"
+    );
+
+    // --------------------------------------------------
+    // GOOSE configuration
+    // --------------------------------------------------
+
+    // Destination multicast MAC
+    gooseConfig.destinationMAC[0] = 0x01;
+    gooseConfig.destinationMAC[1] = 0x0C;
+    gooseConfig.destinationMAC[2] = 0xCD;
+    gooseConfig.destinationMAC[3] = 0x01;
+    gooseConfig.destinationMAC[4] = 0x00;
+    gooseConfig.destinationMAC[5] = 0x01;
+
+    // Source MAC
+    memcpy(
+        gooseConfig.sourceMAC,
+        mac,
+        6
+    );
+
+    // APPID = 1000
+    gooseConfig.appId = 0x03e8;
+
+    // VLAN
+    gooseConfig.useVlanTag = USE_VLAN_TAG;
+    int useVlanTag = gooseConfig.useVlanTag;
+
+    gooseConfig.vlanPriority = 4;
+
+    gooseConfig.vlanId = 0;
+
+    // --------------------------------------------------
+    // Authentication configuration
+    // --------------------------------------------------
+
+    GooseAuthConfig authConfig;
+
+    authConfig.algorithm =
+        AUTH_ALGORITHM;
+
+    authConfig.key =
+        key;
+
+    authConfig.keyLength =
+        sizeof(key);
+
+    // --------------------------------------------------
+    // Construct GOOSE frame
+    // --------------------------------------------------
+
+    GOOSEFrame goose =
+        createGOOSEFrame(
+            frame,
+            sizeof(frame),
+            gooseConfig,
+            useVlanTag
+        );
+
+    if (goose.frameLength == 0) {
+
+        Serial.println(
+            "ERROR: Failed to create GOOSE frame"
+        );
+
+        return;
+    }
+
+    // --------------------------------------------------
+    // Add authentication extension
+    // --------------------------------------------------
+
+    GooseAuthResult authResult =
+        addGooseAuthentication(
+            frame,
+            goose.frameLength,
+            sizeof(frame),
+            authConfig,
+            USE_VLAN_TAG
+        );
+
+    if (!authResult.success) {
+
+        Serial.println(
+            "ERROR: Failed to add authentication"
+        );
+
+        return;
+    }
+
+    // --------------------------------------------------
+    // Update final frame length
+    // --------------------------------------------------
+
+    uint16_t frameLength =
+        goose.frameLength;
+
+    if (AUTH_ALGORITHM != GOOSE_AUTH_NONE) {
+
+        frameLength =
+            authResult.extensionOffset +
+            authResult.extensionLength;
+    }
+
+    // --------------------------------------------------
+    // Ethernet minimum frame size
+    // --------------------------------------------------
+
+    if (frameLength < 60) {
+
+        memset(
+            frame + frameLength,
+            0,
+            60 - frameLength
+        );
+
+        frameLength = 60;
+    }
+
+    // --------------------------------------------------
+    // Debug information
+    // --------------------------------------------------
+
+    Serial.print(
+        "GOOSE PDU length: "
+    );
+
+    Serial.println(
+        goose.pduLength
+    );
+
+    Serial.print(
+        "Authentication extension length: "
+    );
+
+    Serial.println(
+        authResult.extensionLength
+    );
+
+    Serial.print(
+        "Final frame length: "
+    );
+
+    Serial.println(
+        frameLength
+    );
+
+    // --------------------------------------------------
+    // Print frame
+    // --------------------------------------------------
+
+    printFrame(
+        frame,
+        frameLength
+    );
+
+    // --------------------------------------------------
+    // Send
+    // --------------------------------------------------
+
+    if (sendEthernetFrame(
+            frame,
+            frameLength
+        )) {
+
+        Serial.println(
+            "GOOSE frame sent"
+        );
+    }
+    else {
+
+        Serial.println(
+            "GOOSE frame transmission failed"
+        );
+    }
+}
+
+// --------------------------------------------------
+// Loop
+// --------------------------------------------------
+int count = 10;
+
+void loop()
+{  
+  while (count > 0){
+    int useVlanTag = 0;
+    static unsigned long lastSend = 0;
+    // Send once per second for now.
+    if (millis() - lastSend >= 1000) {
+    // if (millis() - lastSend >= 100000) {
+
+        lastSend = millis();
+
+        // Rebuild timestamp/allData every time.
+        // Authentication is also recalculated.
+
+        GOOSEFrame goose =
+            createGOOSEFrame(
+                frame,
+                sizeof(frame),
+                gooseConfig,
+                useVlanTag
+            );
+
+        if (goose.frameLength == 0)
+            return;
+
+        GooseAuthConfig authConfig;
+
+        authConfig.algorithm =
+            AUTH_ALGORITHM;
+
+        authConfig.key =
+            key;
+
+        authConfig.keyLength =
+            sizeof(key);
+
+        GooseAuthResult authResult =
+            addGooseAuthentication(
+                frame,
+                goose.frameLength,
+                sizeof(frame),
+                authConfig,
+                USE_VLAN_TAG
+            );
+
+        if (!authResult.success)
+            return;
+
+        uint16_t frameLength =
+            goose.frameLength;
+
+        if (AUTH_ALGORITHM != GOOSE_AUTH_NONE) {
+
+            frameLength =
+                authResult.extensionOffset +
+                authResult.extensionLength;
+        }
+
+        if (frameLength < 60) {
+
+            memset(
+                frame + frameLength,
+                0,
+                60 - frameLength
+            );
+
+            frameLength = 60;
+        }
+
+        sendEthernetFrame(frame, frameLength);
+
+        count -= 1 ;
+    }
+    
+  }
 }

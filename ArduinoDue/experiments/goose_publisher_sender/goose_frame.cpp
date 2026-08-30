@@ -1,6 +1,10 @@
 #include "goose_frame.h"
 #include <string.h>
 
+// --------------------------------------------------
+// BER encoding
+// --------------------------------------------------
+
 static uint16_t writeBERLength(uint8_t *buffer, uint16_t length)
 {
     if (length < 128) {
@@ -29,21 +33,31 @@ static uint16_t writeTLV(uint8_t *buffer, uint8_t tag, const uint8_t *value, uin
 
     pos += writeBERLength(buffer + pos, length);
 
-    memcpy(buffer + pos, value, length);
+    if (length > 0)
+        memcpy(buffer + pos, value, length);
 
     pos += length;
 
     return pos;
 }
 
+// --------------------------------------------------
+// GOOSE data types
+// --------------------------------------------------
+
 static uint16_t writeGOOSEString(uint8_t *buffer, uint8_t tag, const char *str)
 {
-    return writeTLV(buffer, tag, (const uint8_t *)str, strlen(str));
+    return writeTLV(
+        buffer,
+        tag,
+        (const uint8_t *)str,
+        strlen(str)
+    );
 }
 
 static uint16_t writeGOOSEInteger(uint8_t *buffer, uint8_t tag, uint32_t value)
 {
-    uint8_t temp[4];
+    uint8_t temp[5];
 
     temp[0] = (value >> 24) & 0xFF;
     temp[1] = (value >> 16) & 0xFF;
@@ -55,21 +69,89 @@ static uint16_t writeGOOSEInteger(uint8_t *buffer, uint8_t tag, uint32_t value)
     while (start < 3 && temp[start] == 0)
         start++;
 
-    return writeTLV(buffer, tag, temp + start, 4 - start);
+    uint8_t length = 4 - start;
+
+    // ASN.1 positive INTEGER:
+    // add leading zero if MSB would otherwise be 1.
+    if (temp[start] & 0x80) {
+
+        memmove(
+            temp + start + 1,
+            temp + start,
+            length
+        );
+
+        temp[start] = 0x00;
+        length++;
+    }
+
+    return writeTLV(
+        buffer,
+        tag,
+        temp + start,
+        length
+    );
 }
+
+// --------------------------------------------------
+// Create GOOSE PDU
+//
+// Returns total bytes of:
+//     61 + BER length + PDU contents
+//
+// IMPORTANT:
+// The returned PDU length does NOT include the
+// IEC 62351-6 authentication extension.
+// --------------------------------------------------
 
 static uint16_t createGOOSEPayload(uint8_t *payload)
 {
     uint8_t pdu[512];
     uint16_t p = 0;
 
-    p += writeGOOSEString(pdu + p, 0x80, "ArduinoDue/LLN0$GO$gcb1");
+    // --------------------------------------------------
+    // gocbRef
+    // --------------------------------------------------
 
-    p += writeGOOSEInteger(pdu + p, 0x81, 1000);
+    p += writeGOOSEString(
+        pdu + p,
+        0x80,
+        "ArduinoDue/LLN0$GO$gcb1"
+    );
 
-    p += writeGOOSEString(pdu + p, 0x82, "ArduinoDue/LLN0$DS1");
+    // --------------------------------------------------
+    // timeAllowedToLive
+    // --------------------------------------------------
 
-    p += writeGOOSEString(pdu + p, 0x83, "ArduinoDue/LLN0$GO$gcb1");
+    p += writeGOOSEInteger(
+        pdu + p,
+        0x81,
+        1000
+    );
+
+    // --------------------------------------------------
+    // datSet
+    // --------------------------------------------------
+
+    p += writeGOOSEString(
+        pdu + p,
+        0x82,
+        "ArduinoDue/LLN0$DS1"
+    );
+
+    // --------------------------------------------------
+    // goID
+    // --------------------------------------------------
+
+    p += writeGOOSEString(
+        pdu + p,
+        0x83,
+        "ArduinoDue/LLN0$GO$gcb1"
+    );
+
+    // --------------------------------------------------
+    // timestamp
+    // --------------------------------------------------
 
     uint8_t timestamp[8];
 
@@ -83,7 +165,8 @@ static uint16_t createGOOSEPayload(uint8_t *payload)
 
     uint32_t remainder = milliseconds % 1000;
 
-    uint32_t fraction = ((uint64_t)remainder * 0x100000000ULL) / 1000;
+    uint32_t fraction =
+        ((uint64_t)remainder * 0x100000000ULL) / 1000;
 
     timestamp[4] = (fraction >> 16) & 0xFF;
     timestamp[5] = (fraction >> 8) & 0xFF;
@@ -91,28 +174,102 @@ static uint16_t createGOOSEPayload(uint8_t *payload)
 
     timestamp[7] = 0x00;
 
-    p += writeTLV(pdu + p, 0x84, timestamp, 8);
+    p += writeTLV(
+        pdu + p,
+        0x84,
+        timestamp,
+        8
+    );
 
-    p += writeGOOSEInteger(pdu + p, 0x85, 1);
+    // --------------------------------------------------
+    // stNum
+    // --------------------------------------------------
 
-    p += writeGOOSEInteger(pdu + p, 0x86, 0);
+    p += writeGOOSEInteger(
+        pdu + p,
+        0x85,
+        1
+    );
+
+    // --------------------------------------------------
+    // sqNum
+    // --------------------------------------------------
+
+    p += writeGOOSEInteger(
+        pdu + p,
+        0x86,
+        0
+    );
+
+    // --------------------------------------------------
+    // test / simulation
+    // --------------------------------------------------
 
     uint8_t test = 0;
-    p += writeTLV(pdu + p, 0x87, &test, 1);
 
-    p += writeGOOSEInteger(pdu + p, 0x88, 1);
+    p += writeTLV(
+        pdu + p,
+        0x87,
+        &test,
+        1
+    );
+
+    // --------------------------------------------------
+    // confRev
+    // --------------------------------------------------
+
+    p += writeGOOSEInteger(
+        pdu + p,
+        0x88,
+        1
+    );
+
+    // --------------------------------------------------
+    // ndsCom
+    // --------------------------------------------------
 
     uint8_t ndsCom = 0;
-    p += writeTLV(pdu + p, 0x89, &ndsCom, 1);
 
-    p += writeGOOSEInteger(pdu + p, 0x8A, 3);
+    p += writeTLV(
+        pdu + p,
+        0x89,
+        &ndsCom,
+        1
+    );
+
+    // --------------------------------------------------
+    // numDatSetEntries
+    // --------------------------------------------------
+
+    p += writeGOOSEInteger(
+        pdu + p,
+        0x8A,
+        3
+    );
+
+    // --------------------------------------------------
+    // allData
+    // --------------------------------------------------
 
     uint8_t allData[128];
     uint16_t a = 0;
 
-    uint8_t integer1234[] = { 0x04, 0xD2 };
+    // INTEGER 1234
+    uint8_t integer1234[] = {
+        0x04,
+        0xD2
+    };
 
-    a += writeTLV(allData + a, 0x85, integer1234, sizeof(integer1234));
+    a += writeTLV(
+        allData + a,
+        0x85,
+        integer1234,
+        sizeof(integer1234)
+    );
+
+    // --------------------------------------------------
+    // BinaryTime
+    // --------------------------------------------------
 
     uint8_t binaryTime[8];
 
@@ -123,115 +280,238 @@ static uint16_t createGOOSEPayload(uint8_t *payload)
         now >>= 8;
     }
 
-    a += writeTLV(allData + a, 0x91, binaryTime, 8);
+    a += writeTLV(
+        allData + a,
+        0x91,
+        binaryTime,
+        8
+    );
 
-    uint8_t integer5678[] = { 0x16, 0x2E };
+    // --------------------------------------------------
+    // INTEGER 5678
+    // --------------------------------------------------
 
-    a += writeTLV(allData + a, 0x85, integer5678, sizeof(integer5678));
+    uint8_t integer5678[] = {
+        0x16,
+        0x2E
+    };
 
-    p += writeTLV(pdu + p, 0xAB, allData, a);
+    a += writeTLV(
+        allData + a,
+        0x85,
+        integer5678,
+        sizeof(integer5678)
+    );
+
+    // --------------------------------------------------
+    // allData wrapper
+    // --------------------------------------------------
+
+    p += writeTLV(
+        pdu + p,
+        0xAB,
+        allData,
+        a
+    );
+
+    // --------------------------------------------------
+    // GOOSE PDU
+    //
+    // 61
+    //    length
+    //       PDU contents
+    // --------------------------------------------------
 
     uint16_t pos = 0;
 
     payload[pos++] = 0x61;
 
-    pos += writeBERLength(payload + pos, p);
+    pos += writeBERLength(
+        payload + pos,
+        p
+    );
 
-    memcpy(payload + pos, pdu, p);
+    memcpy(
+        payload + pos,
+        pdu,
+        p
+    );
 
     pos += p;
 
     return pos;
 }
 
-uint16_t createGOOSEFrame(uint8_t *frame, uint16_t frameBufferSize, const GOOSEConfig &config, int useVlanTag)
+// --------------------------------------------------
+// Create complete Ethernet GOOSE frame
+// --------------------------------------------------
+
+GOOSEFrame createGOOSEFrame(uint8_t *frame, uint16_t frameBufferSize, const GOOSEConfig &config, int useVlanTag)
 {
+    GOOSEFrame result;
 
-    uint16_t gooseEthertypeOffset;
-    uint16_t gooseLengthOffset;
-    uint16_t gooseReserved1Offset;
-    uint16_t goosePduOffset;
+    result.frame = frame;
+    result.frameLength = 0;
+    result.pduOffset = 0;
+    result.pduLength = 0;
 
-    if (useVlanTag) {
-        gooseEthertypeOffset = GOOSE_ETHERTYPE_OFFSET_VLAN;
-        gooseLengthOffset = GOOSE_LENGTH_OFFSET_VLAN;
-        gooseReserved1Offset = GOOSE_RESERVED1_OFFSET_VLAN;
-        goosePduOffset = GOOSE_PDU_OFFSET_VLAN;
-    }
-    else {
-        gooseEthertypeOffset = GOOSE_ETHERTYPE_OFFSET_NOVLAN;
-        gooseLengthOffset = GOOSE_LENGTH_OFFSET_NOVLAN;
-        gooseReserved1Offset = GOOSE_RESERVED1_OFFSET_NOVLAN;
-        goosePduOffset = GOOSE_PDU_OFFSET_NOVLAN;
-    }
+    uint16_t ethernetHeaderLength;
 
-    if (frameBufferSize < 60)
-        return 0;
+    if (config.useVlanTag)
+        ethernetHeaderLength = 18;
+    else
+        ethernetHeaderLength = 14;
 
-    memcpy(frame, config.destinationMAC, 6);
-    memcpy(frame + 6, config.sourceMAC, 6);
+    // --------------------------------------------------
+    // Need at least Ethernet header + GOOSE header
+    // --------------------------------------------------
 
-    uint16_t frameLength = 0;
-    if (useVlanTag == 1) {
-        frame[12] = 0x81;
-        frame[13] = 0x00;
-    
-        uint16_t tci = ((uint16_t)config.vlanPriority << 13) | config.vlanId;
+    if (frameBufferSize < ethernetHeaderLength + 8)
+        return result;
 
-        frame[14] = tci >> 8;
-        frame[15] = tci & 0xFF;
+    // --------------------------------------------------
+    // Destination MAC
+    // --------------------------------------------------
 
-        frame[16] = 0x88;
-        frame[17] = 0xB8;
+    memcpy(
+        frame,
+        config.destinationMAC,
+        6
+    );
 
-        frame[18] = config.appId >> 8;
-        frame[19] = config.appId & 0xFF;
+    // --------------------------------------------------
+    // Source MAC
+    // --------------------------------------------------
 
-        frame[22] = 0x00;
-        frame[23] = 0x00;
+    memcpy(
+        frame + 6,
+        config.sourceMAC,
+        6
+    );
 
-        frame[24] = 0x00;
-        frame[25] = 0x00;
+    uint16_t pos = 12;
 
-        uint16_t pduLength = createGOOSEPayload(frame + goosePduOffset);
+    // --------------------------------------------------
+    // Optional VLAN
+    // --------------------------------------------------
 
-        uint16_t gooseLength = 8 + pduLength;
+    if (config.useVlanTag) {
 
-        frame[20] = gooseLength >> 8;
-        frame[21] = gooseLength & 0xFF;
-        
-        frameLength = goosePduOffset + pduLength;
-    }
-    else if (useVlanTag == 0) {
+        // TPID = 0x8100
+        frame[pos++] = 0x81;
+        frame[pos++] = 0x00;
 
-        Serial.println("NO VLAN");
+        // TCI
+        uint16_t tci =
+            ((uint16_t)(config.vlanPriority & 0x07) << 13) |
+            (config.vlanId & 0x0FFF);
 
-        frame[12] = 0x88;
-        frame[13] = 0xB8;
-
-        frame[14] = config.appId >> 8;
-        frame[15] = config.appId & 0xFF;
-
-        frame[18] = 0x00;
-        frame[19] = 0x00;
-
-        frame[20] = 0x00;
-        frame[21] = 0x00;
-
-        uint16_t pduLength = createGOOSEPayload(frame + goosePduOffset);
-
-        uint16_t gooseLength = 8 + pduLength;
-
-        frame[16] = gooseLength >> 8;
-        frame[17] = gooseLength & 0xFF;
-
-        frameLength = goosePduOffset  + pduLength;
+        frame[pos++] = (tci >> 8) & 0xFF;
+        frame[pos++] = tci & 0xFF;
     }
 
-    if (frameLength < 60) {
-        memset(frame + frameLength, 0, 60 - frameLength);
-        frameLength = 60;
-    }
+    // --------------------------------------------------
+    // EtherType
+    // --------------------------------------------------
 
-    return frameLength;
+    frame[pos++] = 0x88;
+    frame[pos++] = 0xB8;
+
+    // --------------------------------------------------
+    // APPID
+    // --------------------------------------------------
+
+    frame[pos++] =
+        (config.appId >> 8) & 0xFF;
+
+    frame[pos++] =
+        config.appId & 0xFF;
+
+    // --------------------------------------------------
+    // Remember GOOSE Length field
+    // --------------------------------------------------
+
+    uint16_t gooseLengthOffset = pos;
+
+    // Placeholder
+    frame[pos++] = 0x00;
+    frame[pos++] = 0x08;
+
+    // --------------------------------------------------
+    // Reserved1
+    // --------------------------------------------------
+
+    uint16_t reserved1Offset = pos;
+
+    frame[pos++] = 0x00;
+    frame[pos++] = 0x00;
+
+    // --------------------------------------------------
+    // Reserved2
+    // --------------------------------------------------
+
+    frame[pos++] = 0x00;
+    frame[pos++] = 0x00;
+
+    // --------------------------------------------------
+    // GOOSE PDU starts here
+    // --------------------------------------------------
+
+    uint16_t goosePduOffset = pos;
+
+    uint16_t goosePduLength =
+        createGOOSEPayload(
+            frame + goosePduOffset
+        );
+
+    if (goosePduLength == 0)
+        return result;
+
+    pos += goosePduLength;
+
+    // --------------------------------------------------
+    // Fill result
+    // --------------------------------------------------
+
+    result.pduOffset = goosePduOffset;
+    result.pduLength = goosePduLength;
+
+    // At this point this is the frame without
+    // authentication extension.
+    result.frameLength = pos;
+
+    // --------------------------------------------------
+    // GOOSE Length
+    //
+    // Counts:
+    //
+    // APPID       2
+    // Length      2
+    // Reserved1   2
+    // Reserved2   2
+    // PDU         goosePduLength
+    //
+    // = 8 + PDU
+    //
+    // Authentication code will update this later.
+    // --------------------------------------------------
+
+    uint16_t gooseLength =
+        8 + goosePduLength;
+
+    frame[gooseLengthOffset] =
+        (gooseLength >> 8) & 0xFF;
+
+    frame[gooseLengthOffset + 1] =
+        gooseLength & 0xFF;
+
+    // --------------------------------------------------
+    // No authentication extension yet.
+    // Reserved1 remains zero.
+    // --------------------------------------------------
+
+    frame[reserved1Offset] = 0x00;
+    frame[reserved1Offset + 1] = 0x00;
+
+    return result;
 }

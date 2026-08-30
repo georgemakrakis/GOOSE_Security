@@ -104,7 +104,12 @@ main(int argc, char** argv)
         GooseReceiver_setCryptoAlgo(receiver, "hmac");
     }
 
+
+    int useVlanTag=0;
+    GooseReceiver_setVlanUsage(receiver, useVlanTag);
+
     // GooseSubscriber subscriber = GooseSubscriber_create("simpleIOGenericIO/LLN0$GO$gcbAnalogValues", NULL);
+    
     
     // For the Arduino (test)
     GooseSubscriber subscriber = GooseSubscriber_create("ArduinoDue/LLN0$GO$gcb1", NULL);

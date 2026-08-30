@@ -23,8 +23,36 @@ struct GOOSEConfig {
 
     uint16_t vlanId;
     uint8_t vlanPriority;
+
+    int useVlanTag;
 };
 
-uint16_t createGOOSEFrame(uint8_t *frame, uint16_t frameBufferSize, const GOOSEConfig &config, int useVlanTag);
+struct GOOSEFrame {
+    const uint8_t *frame;
+    uint16_t frameLength;
+
+    uint16_t appId;
+    uint16_t gooseLength;
+
+    uint16_t pduOffset;
+    uint16_t pduLength;
+
+    uint16_t allDataOffset;
+    uint16_t allDataLength;
+
+    uint16_t extensionOffset;
+    uint16_t extensionLength;
+
+    uint16_t authenticationValueOffset;
+    uint16_t authenticationValueLength;
+
+    uint32_t stNum;
+    uint32_t sqNum;
+    uint32_t numDatSetEntries;
+
+    bool hasAuthentication;
+};
+
+GOOSEFrame createGOOSEFrame(uint8_t *frame, uint16_t frameBufferSize, const GOOSEConfig &config, int useVlanTag);
 
 #endif

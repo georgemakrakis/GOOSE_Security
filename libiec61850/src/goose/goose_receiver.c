@@ -67,6 +67,8 @@ struct sGooseReceiver
     uint8_t* buffer;
     EthernetSocket ethSocket;
     LinkedList subscriberList;
+    
+    int useVlanTag;
 
     char* cryptoAlgo;
     char filename[70];
@@ -138,6 +140,18 @@ GooseReceiver_getInterfaceId(GooseReceiver self)
         return self->interfaceId;
     else
         return CONFIG_ETHERNET_INTERFACE_ID;
+}
+
+void
+GooseReceiver_setVlanUsage(GooseReceiver self, int useVlanTag)
+{
+    self->useVlanTag = useVlanTag;
+}
+
+int
+GooseReceiver_getVlanUsage(GooseReceiver self)
+{
+    return self->useVlanTag;
 }
 
 void
@@ -723,17 +737,17 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
     uint32_t numberOfDatSetEntries = 0;
     
     
-    int bufPos_cpy = bufPos;
-    printf("BUFFER NEXT POS %d\n", buffer[bufPos_cpy++]);
+    // int bufPos_cpy = bufPos;
+    // printf("BUFFER NEXT POS %d\n", buffer[bufPos_cpy++]);
 
     if (buffer[bufPos++] == 0x61) {
-        bufPos_cpy = bufPos;
-        printf("BUFFER NEXT POS %d\n", buffer[bufPos_cpy++]);
+        // bufPos_cpy = bufPos;
+        // printf("BUFFER NEXT POS %d\n", buffer[bufPos_cpy++]);
 
         int gooseLength;
         bufPos = BerDecoder_decodeLength(buffer, &gooseLength, bufPos, apduLength);
         if (bufPos < 0) {
-            bufPos_cpy = bufPos;
+            int bufPos_cpy = bufPos;
             printf("BUFFER NEXT POS %d\n", buffer[bufPos_cpy++]);
             printf("GOOSE_SUBSCRIBER: Malformed message: failed to decode BER length tag!\n");
             if (DEBUG_GOOSE_SUBSCRIBER)
@@ -741,7 +755,7 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
             return 0;
         }
 
-        printf("CCCCCCCCCCCCC \n");
+        // printf("CCCCCCCCCCCCC \n");
 
         int gooseEnd = bufPos + gooseLength;
 
@@ -756,17 +770,15 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
 
         int bufPosExt = bufPos;
         int fullEnd = gooseLength + extensionLength;
-        printf("fullEnd %d\n", fullEnd);
+        // printf("fullEnd %d\n", fullEnd);
 
         while (bufPosExt < fullEnd) {
             int elementLength;
 
             uint8_t tag = buffer[bufPosExt++];
             bufPosExt = BerDecoder_decodeLength(buffer, &elementLength, bufPosExt, apduLength);
-            printf("bufPosExt is: %.2x\n", bufPosExt);
-            if (bufPosExt < 0) {
-                
-                printf("TAG %.2x\n", tag);
+            if (bufPosExt < 0) {   
+                printf("TAG %.2x\n", tag); 
                 printf("GOOSE_SUBSCRIBER: Malformed message: failed to decode BER length tag!\n");
 
                 if (DEBUG_GOOSE_SUBSCRIBER)
@@ -809,9 +821,26 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                 
                 printf("Crypto Algo %s\n", GooseReceiver_getCryptoAlgo(self));
                 
-                unsigned char *message = self->buffer + 16;
+                int tagDataOffset = 0;
+                printf("VLAN USAGE: %d \n", GooseReceiver_getVlanUsage(self));
+                if (GooseReceiver_getVlanUsage(self) == 0) {
+                    tagDataOffset = 12;
+                }
+                else if (GooseReceiver_getVlanUsage(self) == 1){
+                    tagDataOffset = 16;
+                }
+                
+                unsigned char *message = self->buffer + tagDataOffset;
+                int dataLength = 0;
                 // int dataLength = bufPos + (apduLength - extensionLength) + 7;
-                int dataLength = bufPos + (apduLength - elementLength - 2) + 3; // -2 for the TL
+                if (GooseReceiver_getVlanUsage(self) == 0) {
+                    dataLength = bufPos + (apduLength - elementLength - 2) + 8; // -2 for the TL
+
+                }
+                else if (GooseReceiver_getVlanUsage(self) == 1){
+                    dataLength = bufPos + (apduLength - elementLength - 2) + 3; // -2 for the TL
+                }
+                
                 unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
 
                 // Copy extension from buffer
@@ -919,7 +948,7 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                     // unsigned char hash[CRYPTO_AUTH_BYTES];
                     crypto_auth(hash, message, dataLength, key);
 
-                    printf("AAAAAAAAAAAAAA \n");
+                    // printf("AAAAAAAAAAAAAA \n");
 
                     // if(crypto_auth_verify(hash, message, dataLength, key) == 0) {
                     //     printf("ASCON MAC verification SUCCESS\n");
@@ -947,11 +976,11 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                     printf("Verification not successful, please abort...\n");
                 }
 
-                // printf("Message is: \n");
-                // for(int i = 0; i < dataLength; i++){
-                //     printf("%.2x", message[i]);
-                // }
-                // printf(" for size %d \n", dataLength);
+                printf("Message is: \n");
+                for(int i = 0; i < dataLength; i++){
+                    printf("%.2x", message[i]);
+                }
+                printf(" for size %d \n", dataLength);
 
                 // printf("EXTENSION: \n");
                 // for(int i=0; i<mac_bytes_size; i++){
@@ -1224,7 +1253,7 @@ exit_with_fault:
 static void
 parseGooseMessage(GooseReceiver self, uint8_t* buffer, int numbytes)
 {
-    printf("Parsing Goose Message !!!!!! \n");
+    // printf("Parsing Goose Message !!!!!! \n");
     int bufPos;
     bool subscriberFound = false;
 
@@ -1341,7 +1370,7 @@ parseGooseMessage(GooseReceiver self, uint8_t* buffer, int numbytes)
         // }
         // printf("\n");
         // printf("APDU len: %d\n", apduLength);
-        printf("subscriberFound \n");
+        // printf("subscriberFound \n");
     
         parseGoosePayload(self, buffer + bufPos, apduLength, extensionPos, extensionLength);
         // printf("PAYLOAD PARSED \n");
