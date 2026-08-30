@@ -27,6 +27,6 @@ struct GooseAuthResult {
     uint16_t authenticationValueRelativeOffset;
 };
 
-GooseAuthResult addGooseAuthentication(uint8_t *frame, uint16_t frameLength, uint16_t frameBufferSize, const GooseAuthConfig &config);
+GooseAuthResult addGooseAuthentication(uint8_t *frame, uint16_t frameLength, uint16_t frameBufferSize, const GooseAuthConfig &config, int useVlanTag);
 
 #endif

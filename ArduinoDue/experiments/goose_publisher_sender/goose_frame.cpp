@@ -69,7 +69,7 @@ static uint16_t createGOOSEPayload(uint8_t *payload)
 
     p += writeGOOSEString(pdu + p, 0x82, "ArduinoDue/LLN0$DS1");
 
-    p += writeGOOSEString(pdu + p, 0x83, "ArduinoDue");
+    p += writeGOOSEString(pdu + p, 0x83, "ArduinoDue/LLN0$GO$gcb1");
 
     uint8_t timestamp[8];
 
@@ -144,42 +144,89 @@ static uint16_t createGOOSEPayload(uint8_t *payload)
     return pos;
 }
 
-uint16_t createGOOSEFrame(uint8_t *frame, uint16_t frameBufferSize, const GOOSEConfig &config)
+uint16_t createGOOSEFrame(uint8_t *frame, uint16_t frameBufferSize, const GOOSEConfig &config, int useVlanTag)
 {
+
+    uint16_t gooseEthertypeOffset;
+    uint16_t gooseLengthOffset;
+    uint16_t gooseReserved1Offset;
+    uint16_t goosePduOffset;
+
+    if (useVlanTag) {
+        gooseEthertypeOffset = GOOSE_ETHERTYPE_OFFSET_VLAN;
+        gooseLengthOffset = GOOSE_LENGTH_OFFSET_VLAN;
+        gooseReserved1Offset = GOOSE_RESERVED1_OFFSET_VLAN;
+        goosePduOffset = GOOSE_PDU_OFFSET_VLAN;
+    }
+    else {
+        gooseEthertypeOffset = GOOSE_ETHERTYPE_OFFSET_NOVLAN;
+        gooseLengthOffset = GOOSE_LENGTH_OFFSET_NOVLAN;
+        gooseReserved1Offset = GOOSE_RESERVED1_OFFSET_NOVLAN;
+        goosePduOffset = GOOSE_PDU_OFFSET_NOVLAN;
+    }
+
     if (frameBufferSize < 60)
         return 0;
 
     memcpy(frame, config.destinationMAC, 6);
     memcpy(frame + 6, config.sourceMAC, 6);
 
-    frame[12] = 0x81;
-    frame[13] = 0x00;
+    uint16_t frameLength = 0;
+    if (useVlanTag == 1) {
+        frame[12] = 0x81;
+        frame[13] = 0x00;
+    
+        uint16_t tci = ((uint16_t)config.vlanPriority << 13) | config.vlanId;
 
-    uint16_t tci = ((uint16_t)config.vlanPriority << 13) | config.vlanId;
+        frame[14] = tci >> 8;
+        frame[15] = tci & 0xFF;
 
-    frame[14] = tci >> 8;
-    frame[15] = tci & 0xFF;
+        frame[16] = 0x88;
+        frame[17] = 0xB8;
 
-    frame[16] = 0x88;
-    frame[17] = 0xB8;
+        frame[18] = config.appId >> 8;
+        frame[19] = config.appId & 0xFF;
 
-    frame[18] = config.appId >> 8;
-    frame[19] = config.appId & 0xFF;
+        frame[22] = 0x00;
+        frame[23] = 0x00;
 
-    frame[22] = 0x00;
-    frame[23] = 0x00;
+        frame[24] = 0x00;
+        frame[25] = 0x00;
 
-    frame[24] = 0x00;
-    frame[25] = 0x00;
+        uint16_t pduLength = createGOOSEPayload(frame + goosePduOffset);
 
-    uint16_t pduLength = createGOOSEPayload(frame + GOOSE_PDU_OFFSET);
+        uint16_t gooseLength = 8 + pduLength;
 
-    uint16_t gooseLength = 8 + pduLength;
+        frame[20] = gooseLength >> 8;
+        frame[21] = gooseLength & 0xFF;
+        
+        frameLength = goosePduOffset + pduLength;
+    }
+    else if (useVlanTag == 0) {
 
-    frame[20] = gooseLength >> 8;
-    frame[21] = gooseLength & 0xFF;
+        Serial.println("NO VLAN");
 
-    uint16_t frameLength = GOOSE_PDU_OFFSET + pduLength;
+        frame[12] = 0x88;
+        frame[13] = 0xB8;
+
+        frame[14] = config.appId >> 8;
+        frame[15] = config.appId & 0xFF;
+
+        frame[18] = 0x00;
+        frame[19] = 0x00;
+
+        frame[20] = 0x00;
+        frame[21] = 0x00;
+
+        uint16_t pduLength = createGOOSEPayload(frame + goosePduOffset);
+
+        uint16_t gooseLength = 8 + pduLength;
+
+        frame[16] = gooseLength >> 8;
+        frame[17] = gooseLength & 0xFF;
+
+        frameLength = goosePduOffset  + pduLength;
+    }
 
     if (frameLength < 60) {
         memset(frame + frameLength, 0, 60 - frameLength);

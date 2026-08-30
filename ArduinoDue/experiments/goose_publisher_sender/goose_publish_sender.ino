@@ -5,14 +5,16 @@
 #include "goose_auth.h"
 
 // --------------------------------------------------
-// Select ONE authentication algorithm
+// Authentication choice
+//
+// Uncomment ONE.
 // --------------------------------------------------
 
-// #define AUTH_NONE
-#define AUTH_HMAC_SHA256
-// #define AUTH_BLAKE2S
-// #define AUTH_BLAKE2B
-// #define AUTH_ASCON_MAC
+// #define AUTH_ALGORITHM GOOSE_AUTH_NONE
+#define AUTH_ALGORITHM GOOSE_AUTH_HMAC_SHA256
+// #define AUTH_ALGORITHM GOOSE_AUTH_BLAKE2b
+// #define AUTH_ALGORITHM GOOSE_AUTH_BLAKE2s
+// #define AUTH_ALGORITHM GOOSE_AUTH_ASCON 
 
 #define RAW_SOCKET 0
 
@@ -22,16 +24,27 @@ byte mac[] = {
 
 IPAddress ip(192, 168, 0, 5);
 
-uint8_t authKey[] = {
-    0x00, 0x01, 0x02, 0x03,
-    0x04, 0x05, 0x06, 0x07,
-    0x08, 0x09, 0x0A, 0x0B,
-    0x0C, 0x0D, 0x0E, 0x0F,
-    0x10, 0x11, 0x12, 0x13,
-    0x14, 0x15, 0x16, 0x17,
-    0x18, 0x19, 0x1A, 0x1B,
-    0x1C, 0x1D, 0x1E, 0x1F
+const uint8_t key[] = {
+    0xb2, 0x60, 0x74, 0x47, 
+    0x91, 0xfc, 0x34, 0x90, 
+    0xf8, 0xce, 0x45, 0x53, 
+    0x45, 0xe1, 0xeb, 0x9d, 
+    0x16, 0x72, 0x3e, 0x79, 
+    0x9a, 0x6e, 0xbc, 0xcc, 
+    0x6f, 0x7b, 0x63, 0x0f, 
+    0x14, 0xcc, 0xdf, 0x5b
 };
+
+// {
+//     0x00, 0x01, 0x02, 0x03,
+//     0x04, 0x05, 0x06, 0x07,
+//     0x08, 0x09, 0x0A, 0x0B,
+//     0x0C, 0x0D, 0x0E, 0x0F,
+//     0x10, 0x11, 0x12, 0x13,
+//     0x14, 0x15, 0x16, 0x17,
+//     0x18, 0x19, 0x1A, 0x1B,
+//     0x1C, 0x1D, 0x1E, 0x1F
+// };
 
 uint8_t frame[600];
 
@@ -147,7 +160,8 @@ void setup()
     memcpy(gooseConfig.destinationMAC, destinationMAC, 6);
     memcpy(gooseConfig.sourceMAC, mac, 6);
 
-    gooseConfig.appId = 0x1000;
+    gooseConfig.appId = 0x03e8;
+    int useVlanTag = 0;
     gooseConfig.vlanId = 0;
     gooseConfig.vlanPriority = 4;
 
@@ -155,7 +169,7 @@ void setup()
     // Create normal GOOSE frame
     // --------------------------------------------------
 
-    uint16_t frameLength = createGOOSEFrame(frame, sizeof(frame), gooseConfig);
+    uint16_t frameLength = createGOOSEFrame(frame, sizeof(frame), gooseConfig, useVlanTag);
 
     if (frameLength == 0) {
         Serial.println("ERROR: GOOSE frame creation failed");
@@ -171,25 +185,13 @@ void setup()
 
     GooseAuthConfig authConfig;
 
-    #if defined(AUTH_NONE)
+    authConfig.algorithm = AUTH_ALGORITHM;
 
-    authConfig.algorithm = GOOSE_AUTH_NONE;
-
-    #elif defined(AUTH_HMAC_SHA256)
-
-    authConfig.algorithm = GOOSE_AUTH_HMAC_SHA256;
-
-    #else
-
-    #error "Select AUTH_NONE or AUTH_HMAC_SHA256"
-
-    #endif
-
-    authConfig.key = authKey;
-    authConfig.keyLength = sizeof(authKey);
+    authConfig.key = key;
+    authConfig.keyLength = sizeof(key);
 
     GooseAuthResult authResult =
-        addGooseAuthentication(frame, frameLength, sizeof(frame), authConfig);
+        addGooseAuthentication(frame, frameLength, sizeof(frame), authConfig, useVlanTag);
 
     if (!authResult.success) {
 

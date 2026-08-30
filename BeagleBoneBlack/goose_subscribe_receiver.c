@@ -104,7 +104,10 @@ main(int argc, char** argv)
         GooseReceiver_setCryptoAlgo(receiver, "hmac");
     }
 
-    GooseSubscriber subscriber = GooseSubscriber_create("simpleIOGenericIO/LLN0$GO$gcbAnalogValues", NULL);
+    // GooseSubscriber subscriber = GooseSubscriber_create("simpleIOGenericIO/LLN0$GO$gcbAnalogValues", NULL);
+    
+    // For the Arduino (test)
+    GooseSubscriber subscriber = GooseSubscriber_create("ArduinoDue/LLN0$GO$gcb1", NULL);
 
     uint8_t dstMac[6] = {0x01,0x0c,0xcd,0x01,0x00,0x01};
     GooseSubscriber_setDstMac(subscriber, dstMac);

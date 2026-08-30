@@ -7,10 +7,15 @@
 // GOOSE frame offsets
 // --------------------------------------------------
 
-#define GOOSE_ETHERTYPE_OFFSET 16
-#define GOOSE_LENGTH_OFFSET 20
-#define GOOSE_RESERVED1_OFFSET 22
-#define GOOSE_PDU_OFFSET 26
+#define GOOSE_ETHERTYPE_OFFSET_VLAN 16
+#define GOOSE_LENGTH_OFFSET_VLAN 20
+#define GOOSE_RESERVED1_OFFSET_VLAN 22
+#define GOOSE_PDU_OFFSET_VLAN 26
+
+#define GOOSE_ETHERTYPE_OFFSET_NOVLAN 12
+#define GOOSE_LENGTH_OFFSET_NOVLAN 16
+#define GOOSE_RESERVED1_OFFSET_NOVLAN 18
+#define GOOSE_PDU_OFFSET_NOVLAN 22
 
 // --------------------------------------------------
 // BER helpers
@@ -127,15 +132,17 @@ static uint16_t createAuthenticationExtension(uint8_t *extension, const GooseAut
     a += writeGOOSEInteger(authenticationPart + a, 0x8B, 1);
 
     // TimeCurrentKey
-    uint32_t timeCurrentKey = millis() / 1000;
+    // uint32_t timeCurrentKey = millis() / 1000;
+    uint32_t timeCurrentKey = 100;
     a += writeGOOSEInteger(authenticationPart + a, 0x8C, timeCurrentKey);
 
-    // a += 0x8C;
-    // a += 0x04;
-    // a += (timeCurrentKey >> 24) & 0xFF;
-    // a += (timeCurrentKey >> 16) & 0xFF;
-    // a += (timeCurrentKey >> 8) & 0xFF;
-    // a += timeCurrentKey & 0xFF;
+    // TODO: static values for testing
+    // a += 0x8C; // tag
+    // a += 0x04; // len
+    // a += 0x6a; // values
+    // a += 0x88;
+    // a += 0x67;
+    // a += 0xd8;
 
     // TimeNextKey = 0
     a += writeGOOSEInteger(authenticationPart + a, 0x8D, 0);
@@ -175,7 +182,8 @@ static uint16_t createAuthenticationExtension(uint8_t *extension, const GooseAut
     q += a;
     
     // TODO: is this correct here? To get the full 32 bytes of the Tag for HMAC?
-    q += 1;
+    // q += 1;
+    // q += 3;
 
     // --------------------------------------------------
     // 30 Extension sequence
@@ -247,8 +255,27 @@ static bool readBERLength(const uint8_t *buffer, uint16_t bufferSize, uint16_t o
 // Add authentication
 // --------------------------------------------------
 
-GooseAuthResult addGooseAuthentication(uint8_t *frame, uint16_t frameLength, uint16_t frameBufferSize, const GooseAuthConfig &config)
+GooseAuthResult addGooseAuthentication(uint8_t *frame, uint16_t frameLength, uint16_t frameBufferSize, const GooseAuthConfig &config, int useVlanTag)
 {
+
+    uint16_t gooseEthertypeOffset;
+    uint16_t gooseLengthOffset;
+    uint16_t gooseReserved1Offset;
+    uint16_t goosePduOffset;
+
+    if (useVlanTag) {
+        gooseEthertypeOffset = GOOSE_ETHERTYPE_OFFSET_VLAN;
+        gooseLengthOffset = GOOSE_LENGTH_OFFSET_VLAN;
+        gooseReserved1Offset = GOOSE_RESERVED1_OFFSET_VLAN;
+        goosePduOffset = GOOSE_PDU_OFFSET_VLAN;
+    }
+    else {
+        gooseEthertypeOffset = GOOSE_ETHERTYPE_OFFSET_NOVLAN;
+        gooseLengthOffset = GOOSE_LENGTH_OFFSET_NOVLAN;
+        gooseReserved1Offset = GOOSE_RESERVED1_OFFSET_NOVLAN;
+        goosePduOffset = GOOSE_PDU_OFFSET_NOVLAN;
+    }
+
     GooseAuthResult result;
 
     result.success = false;
@@ -263,8 +290,8 @@ GooseAuthResult addGooseAuthentication(uint8_t *frame, uint16_t frameLength, uin
 
     if (config.algorithm == GOOSE_AUTH_NONE) {
 
-        frame[GOOSE_RESERVED1_OFFSET] = 0x00;
-        frame[GOOSE_RESERVED1_OFFSET + 1] = 0x00;
+        frame[gooseReserved1Offset] = 0x00;
+        frame[gooseReserved1Offset + 1] = 0x00;
 
         result.success = true;
 
@@ -282,7 +309,7 @@ GooseAuthResult addGooseAuthentication(uint8_t *frame, uint16_t frameLength, uin
     // We expect the current frame to contain:
     //
     // Ethernet
-    // VLAN
+    // (VLAN)
     // GOOSE header
     // 0x61 + BER length + GOOSE fields
     //
@@ -290,7 +317,7 @@ GooseAuthResult addGooseAuthentication(uint8_t *frame, uint16_t frameLength, uin
     // current GOOSE PDU.
     // --------------------------------------------------
 
-    if (frameLength < GOOSE_PDU_OFFSET + 2)
+    if (frameLength < goosePduOffset + 2)
         return result;
 
     // --------------------------------------------------
@@ -300,13 +327,13 @@ GooseAuthResult addGooseAuthentication(uint8_t *frame, uint16_t frameLength, uin
     // frame[27...] = BER length
     // --------------------------------------------------
 
-    if (frame[GOOSE_PDU_OFFSET] != 0x61)
+    if (frame[goosePduOffset] != 0x61)
         return result;
 
     uint16_t pduLength = 0;
     uint16_t pduLengthBytes = 0;
 
-    if (!readBERLength(frame, frameLength, GOOSE_PDU_OFFSET + 1, &pduLength, &pduLengthBytes))
+    if (!readBERLength(frame, frameLength, goosePduOffset + 1, &pduLength, &pduLengthBytes))
         return result;
 
     uint16_t pduHeaderLength = 1 + pduLengthBytes;
@@ -315,7 +342,7 @@ GooseAuthResult addGooseAuthentication(uint8_t *frame, uint16_t frameLength, uin
         pduHeaderLength + pduLength;
 
     uint16_t extensionOffset =
-        GOOSE_PDU_OFFSET + oldPduTotalLength;
+        goosePduOffset  + oldPduTotalLength;
 
     // --------------------------------------------------
     // Build extension into temporary buffer.
@@ -332,77 +359,35 @@ GooseAuthResult addGooseAuthentication(uint8_t *frame, uint16_t frameLength, uin
         return result;
 
     // --------------------------------------------------
-    // Check buffer
+    // Keep the original 0x61 BER length unchanged.
+    //
+    // For this experiment, the BER length describes only
+    // the original GOOSE PDU and does NOT include the
+    // authentication extension.
     // --------------------------------------------------
 
-    uint16_t newPduLength =
-        pduLength + extensionLength;
-
-    // We currently have a one-byte/0x81 BER length field.
-    // Rebuilding the whole PDU header is safer than simply
-    // modifying it.
-    // --------------------------------------------------
-
-    uint8_t newPduLengthBytes[3];
-
-    uint16_t newPduLengthByteCount =
-        writeBERLength(newPduLengthBytes, newPduLength);
-
-    uint16_t newPduHeaderLength =
-        1 + newPduLengthByteCount;
+    uint16_t newPduLength = pduLength;
 
     uint16_t newFrameLength =
-        GOOSE_PDU_OFFSET +
-        newPduHeaderLength +
-        newPduLength;
+        goosePduOffset +
+        pduHeaderLength +
+        pduLength +
+        extensionLength;
 
     if (newFrameLength > frameBufferSize)
         return result;
 
     // --------------------------------------------------
-    // Move existing PDU contents if the BER length field
-    // changes size.
-    // --------------------------------------------------
-
-    uint16_t oldContentOffset =
-        GOOSE_PDU_OFFSET + pduHeaderLength;
-
-    uint16_t newContentOffset =
-        GOOSE_PDU_OFFSET + newPduHeaderLength;
-
-    if (newContentOffset != oldContentOffset) {
-
-        memmove(
-            frame + newContentOffset,
-            frame + oldContentOffset,
-            pduLength
-        );
-    }
-
-    // --------------------------------------------------
-    // Rebuild 0x61 + BER length.
-    // --------------------------------------------------
-
-    frame[GOOSE_PDU_OFFSET] = 0x61;
-
-    memcpy(
-        frame + GOOSE_PDU_OFFSET + 1,
-        newPduLengthBytes,
-        newPduLengthByteCount
-    );
-
-    // --------------------------------------------------
-    // New extension position.
+    // Extension is appended immediately after the original
+    // GOOSE PDU.
     // --------------------------------------------------
 
     extensionOffset =
-        newContentOffset + pduLength;
+        goosePduOffset +
+        pduHeaderLength +
+        pduLength;
 
-    memcpy(
-        frame + extensionOffset,
-        extension,
-        extensionLength
-    );
+    memcpy(frame + extensionOffset, extension, extensionLength);
 
     // --------------------------------------------------
     // Update GOOSE Length.
@@ -414,12 +399,13 @@ GooseAuthResult addGooseAuthentication(uint8_t *frame, uint16_t frameLength, uin
     // --------------------------------------------------
 
     uint16_t gooseLength =
-        8 + newPduLength;
+        // 8 + newPduLength;
+        8 + pduLength + extensionLength;
 
-    frame[GOOSE_LENGTH_OFFSET] =
+    frame[gooseLengthOffset] =
         (gooseLength >> 8) & 0xFF;
 
-    frame[GOOSE_LENGTH_OFFSET + 1] =
+    frame[gooseLengthOffset + 1] =
         gooseLength & 0xFF;
 
     // --------------------------------------------------
@@ -432,10 +418,10 @@ GooseAuthResult addGooseAuthentication(uint8_t *frame, uint16_t frameLength, uin
         extensionLength + 2;
         // extensionLength + 3;
 
-    frame[GOOSE_RESERVED1_OFFSET] =
+    frame[gooseReserved1Offset] =
         (reserved1Value >> 8) & 0xFF;
 
-    frame[GOOSE_RESERVED1_OFFSET + 1] =
+    frame[gooseReserved1Offset + 1] =
         reserved1Value & 0xFF;
 
     // --------------------------------------------------
@@ -459,7 +445,7 @@ GooseAuthResult addGooseAuthentication(uint8_t *frame, uint16_t frameLength, uin
     // --------------------------------------------------
 
     uint16_t authenticationInputLength =
-    authenticationValueOffset - 2 - GOOSE_ETHERTYPE_OFFSET;
+    authenticationValueOffset - 2 - gooseEthertypeOffset;
 
     // --------------------------------------------------
     // Calculate HMAC-SHA256.
@@ -468,7 +454,7 @@ GooseAuthResult addGooseAuthentication(uint8_t *frame, uint16_t frameLength, uin
     uint8_t tag[HMAC_SHA256_TAG_SIZE];
 
     if (!calculateHMACSHA256(
-            frame + GOOSE_ETHERTYPE_OFFSET,
+            frame + gooseEthertypeOffset,
             authenticationInputLength,
             config.key,
             config.keyLength,
@@ -500,21 +486,21 @@ GooseAuthResult addGooseAuthentication(uint8_t *frame, uint16_t frameLength, uin
         HMAC_SHA256_TAG_SIZE
     );
 
-    Serial.println("HMAC in final frame:");
+    // Serial.println("HMAC in final frame:");
 
-    for (uint16_t i = 0; i < HMAC_SHA256_TAG_SIZE; i++) {
+    // for (uint16_t i = 0; i < HMAC_SHA256_TAG_SIZE; i++) {
 
-        uint8_t value =
-            frame[authenticationValueOffset + i];
+    //     uint8_t value =
+    //         frame[authenticationValueOffset + i];
 
-        if (value < 0x10)
-            Serial.print("0");
+    //     if (value < 0x10)
+    //         Serial.print("0");
 
-        Serial.print(value, HEX);
-        Serial.print(" ");
-    }
+    //     Serial.print(value, HEX);
+    //     Serial.print(" ");
+    // }
 
-    Serial.println();
+    // Serial.println();
 
     // --------------------------------------------------
     // Final results

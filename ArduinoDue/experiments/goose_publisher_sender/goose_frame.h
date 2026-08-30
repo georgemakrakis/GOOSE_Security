@@ -5,11 +5,15 @@
 
 #define GOOSE_MAX_FRAME_SIZE 600
 
-#define ETHERNET_HEADER_OFFSET 0
-#define VLAN_HEADER_OFFSET 12
-#define GOOSE_ETHERTYPE_OFFSET 16
-#define GOOSE_HEADER_OFFSET 18
-#define GOOSE_PDU_OFFSET 26
+#define GOOSE_ETHERTYPE_OFFSET_VLAN 16
+#define GOOSE_LENGTH_OFFSET_VLAN 20
+#define GOOSE_RESERVED1_OFFSET_VLAN 22
+#define GOOSE_PDU_OFFSET_VLAN 26
+
+#define GOOSE_ETHERTYPE_OFFSET_NOVLAN 12
+#define GOOSE_LENGTH_OFFSET_NOVLAN 16
+#define GOOSE_RESERVED1_OFFSET_NOVLAN 18
+#define GOOSE_PDU_OFFSET_NOVLAN 22
 
 struct GOOSEConfig {
     uint8_t destinationMAC[6];
@@ -21,6 +25,6 @@ struct GOOSEConfig {
     uint8_t vlanPriority;
 };
 
-uint16_t createGOOSEFrame(uint8_t *frame, uint16_t frameBufferSize, const GOOSEConfig &config);
+uint16_t createGOOSEFrame(uint8_t *frame, uint16_t frameBufferSize, const GOOSEConfig &config, int useVlanTag);
 
 #endif

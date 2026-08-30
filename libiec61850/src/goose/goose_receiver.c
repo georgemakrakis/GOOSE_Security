@@ -721,15 +721,27 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
     int dataSetBufferLength = 0;
 
     uint32_t numberOfDatSetEntries = 0;
+    
+    
+    int bufPos_cpy = bufPos;
+    printf("BUFFER NEXT POS %d\n", buffer[bufPos_cpy++]);
 
     if (buffer[bufPos++] == 0x61) {
+        bufPos_cpy = bufPos;
+        printf("BUFFER NEXT POS %d\n", buffer[bufPos_cpy++]);
+
         int gooseLength;
         bufPos = BerDecoder_decodeLength(buffer, &gooseLength, bufPos, apduLength);
         if (bufPos < 0) {
+            bufPos_cpy = bufPos;
+            printf("BUFFER NEXT POS %d\n", buffer[bufPos_cpy++]);
+            printf("GOOSE_SUBSCRIBER: Malformed message: failed to decode BER length tag!\n");
             if (DEBUG_GOOSE_SUBSCRIBER)
                 printf("GOOSE_SUBSCRIBER: Malformed message: failed to decode BER length tag!\n");
             return 0;
         }
+
+        printf("CCCCCCCCCCCCC \n");
 
         int gooseEnd = bufPos + gooseLength;
 
@@ -744,15 +756,19 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
 
         int bufPosExt = bufPos;
         int fullEnd = gooseLength + extensionLength;
-        // printf("fullEnd %d\n", fullEnd);
+        printf("fullEnd %d\n", fullEnd);
 
         while (bufPosExt < fullEnd) {
             int elementLength;
 
             uint8_t tag = buffer[bufPosExt++];
             bufPosExt = BerDecoder_decodeLength(buffer, &elementLength, bufPosExt, apduLength);
+            printf("bufPosExt is: %.2x\n", bufPosExt);
             if (bufPosExt < 0) {
                 
+                printf("TAG %.2x\n", tag);
+                printf("GOOSE_SUBSCRIBER: Malformed message: failed to decode BER length tag!\n");
+
                 if (DEBUG_GOOSE_SUBSCRIBER)
                     printf("GOOSE_SUBSCRIBER: Malformed message: failed to decode BER length tag!\n");
                 return 0;
@@ -791,7 +807,7 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
 
             if(tag == 0x8f) { /* authentication TLV */
                 
-                // printf("Crypto Algo %s\n", GooseReceiver_getCryptoAlgo(self));
+                printf("Crypto Algo %s\n", GooseReceiver_getCryptoAlgo(self));
                 
                 unsigned char *message = self->buffer + 16;
                 // int dataLength = bufPos + (apduLength - extensionLength) + 7;
@@ -903,7 +919,7 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                     // unsigned char hash[CRYPTO_AUTH_BYTES];
                     crypto_auth(hash, message, dataLength, key);
 
-                    // printf("AAAAAAAAAAAAAA \n");
+                    printf("AAAAAAAAAAAAAA \n");
 
                     // if(crypto_auth_verify(hash, message, dataLength, key) == 0) {
                     //     printf("ASCON MAC verification SUCCESS\n");
@@ -1208,6 +1224,7 @@ exit_with_fault:
 static void
 parseGooseMessage(GooseReceiver self, uint8_t* buffer, int numbytes)
 {
+    printf("Parsing Goose Message !!!!!! \n");
     int bufPos;
     bool subscriberFound = false;
 
@@ -1324,7 +1341,7 @@ parseGooseMessage(GooseReceiver self, uint8_t* buffer, int numbytes)
         // }
         // printf("\n");
         // printf("APDU len: %d\n", apduLength);
-        // printf("subscriberFound \n");
+        printf("subscriberFound \n");
     
         parseGoosePayload(self, buffer + bufPos, apduLength, extensionPos, extensionLength);
         // printf("PAYLOAD PARSED \n");
