@@ -190,7 +190,8 @@ void setup()
 {
     Serial.begin(115200);
 
-    delay(1000);
+    // delay(1000);
+    delay(360000); // Delay on purpose ~6 min for the millis time to run a bit, and avoid the small value issue.
 
     Serial.println();
     Serial.println(
@@ -449,6 +450,7 @@ int count = 10;
 
 void loop()
 {  
+
   while (count > 0){
     int useVlanTag = 0;
     static unsigned long lastSend = 0;
