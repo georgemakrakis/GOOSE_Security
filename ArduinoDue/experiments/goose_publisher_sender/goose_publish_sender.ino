@@ -1,8 +1,8 @@
 // #define AUTH_ALGORITHM GOOSE_AUTH_NONE
-#define AUTH_ALGORITHM GOOSE_AUTH_HMAC_SHA256
+// #define AUTH_ALGORITHM GOOSE_AUTH_HMAC_SHA256
 // #define AUTH_ALGORITHM GOOSE_AUTH_BLAKE2b
 // #define AUTH_ALGORITHM GOOSE_AUTH_BLAKE2s
-// #define AUTH_ALGORITHM GOOSE_AUTH_ASCON 
+#define AUTH_ALGORITHM GOOSE_AUTH_ASCON 
 
 #include <SPI.h>
 #include <Ethernet2.h>
@@ -186,6 +186,8 @@ void printFrame(uint8_t *frame, uint16_t length)
 // Setup
 // --------------------------------------------------
 
+uint8_t sqNum = 0;
+
 void setup()
 {
     Serial.begin(115200);
@@ -322,7 +324,8 @@ void setup()
             frame,
             sizeof(frame),
             gooseConfig,
-            useVlanTag
+            useVlanTag,
+            sqNum
         );
 
     if (goose.frameLength == 0) {
@@ -458,69 +461,75 @@ void loop()
     if (millis() - lastSend >= 1000) {
     // if (millis() - lastSend >= 100000) {
 
-        lastSend = millis();
+      sqNum += 1;
+      
+      Serial.print("SqNum: ");
+      Serial.println(sqNum);
 
-        // Rebuild timestamp/allData every time.
-        // Authentication is also recalculated.
+      lastSend = millis();
 
-        GOOSEFrame goose =
-            createGOOSEFrame(
-                frame,
-                sizeof(frame),
-                gooseConfig,
-                useVlanTag
-            );
+      // Rebuild timestamp/allData every time.
+      // Authentication is also recalculated.
 
-        if (goose.frameLength == 0)
-            return;
+      GOOSEFrame goose =
+          createGOOSEFrame(
+              frame,
+              sizeof(frame),
+              gooseConfig,
+              useVlanTag,
+              sqNum
+          );
 
-        GooseAuthConfig authConfig;
+      if (goose.frameLength == 0)
+          return;
 
-        authConfig.algorithm =
-            AUTH_ALGORITHM;
+      GooseAuthConfig authConfig;
 
-        authConfig.key =
-            key;
+      authConfig.algorithm =
+          AUTH_ALGORITHM;
 
-        authConfig.keyLength =
-            sizeof(key);
+      authConfig.key =
+          key;
 
-        GooseAuthResult authResult =
-            addGooseAuthentication(
-                frame,
-                goose.frameLength,
-                sizeof(frame),
-                authConfig,
-                USE_VLAN_TAG
-            );
+      authConfig.keyLength =
+          sizeof(key);
 
-        if (!authResult.success)
-            return;
+      GooseAuthResult authResult =
+          addGooseAuthentication(
+              frame,
+              goose.frameLength,
+              sizeof(frame),
+              authConfig,
+              USE_VLAN_TAG
+          );
 
-        uint16_t frameLength =
-            goose.frameLength;
+      if (!authResult.success)
+          return;
 
-        if (AUTH_ALGORITHM != GOOSE_AUTH_NONE) {
+      uint16_t frameLength =
+          goose.frameLength;
 
-            frameLength =
-                authResult.extensionOffset +
-                authResult.extensionLength;
-        }
+      if (AUTH_ALGORITHM != GOOSE_AUTH_NONE) {
 
-        if (frameLength < 60) {
+          frameLength =
+              authResult.extensionOffset +
+              authResult.extensionLength;
+      }
 
-            memset(
-                frame + frameLength,
-                0,
-                60 - frameLength
-            );
+      if (frameLength < 60) {
 
-            frameLength = 60;
-        }
+          memset(
+              frame + frameLength,
+              0,
+              60 - frameLength
+          );
 
-        sendEthernetFrame(frame, frameLength);
+          frameLength = 60;
+      }
 
-        count -= 1 ;
+      sendEthernetFrame(frame, frameLength);
+
+      count -= 1 ;
     }
     
   }

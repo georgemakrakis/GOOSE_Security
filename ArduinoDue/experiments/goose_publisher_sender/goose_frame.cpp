@@ -104,7 +104,7 @@ static uint16_t writeGOOSEInteger(uint8_t *buffer, uint8_t tag, uint32_t value)
 // IEC 62351-6 authentication extension.
 // --------------------------------------------------
 
-static uint16_t createGOOSEPayload(uint8_t *payload)
+static uint16_t createGOOSEPayload(uint8_t *payload, uint8_t sqNum)
 {
     uint8_t pdu[512];
     uint16_t p = 0;
@@ -198,7 +198,7 @@ static uint16_t createGOOSEPayload(uint8_t *payload)
     p += writeGOOSEInteger(
         pdu + p,
         0x86,
-        0
+        sqNum
     );
 
     // --------------------------------------------------
@@ -346,7 +346,7 @@ static uint16_t createGOOSEPayload(uint8_t *payload)
 // Create complete Ethernet GOOSE frame
 // --------------------------------------------------
 
-GOOSEFrame createGOOSEFrame(uint8_t *frame, uint16_t frameBufferSize, const GOOSEConfig &config, int useVlanTag)
+GOOSEFrame createGOOSEFrame(uint8_t *frame, uint16_t frameBufferSize, const GOOSEConfig &config, int useVlanTag, uint8_t sqNum)
 {
     GOOSEFrame result;
 
@@ -461,7 +461,8 @@ GOOSEFrame createGOOSEFrame(uint8_t *frame, uint16_t frameBufferSize, const GOOS
 
     uint16_t goosePduLength =
         createGOOSEPayload(
-            frame + goosePduOffset
+            frame + goosePduOffset,
+            sqNum
         );
 
     if (goosePduLength == 0)

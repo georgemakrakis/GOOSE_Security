@@ -46,15 +46,15 @@ def send_cross_traffic(
 def main() -> None:
 
     destinations = (
-        ("192.168.1.2", 5000),
-        ("192.168.1.3", 5000),
+        ("192.168.0.3", 5000),
+        ("192.168.0.4", 5000),
     )
 
     packet_size = 207          # bytes
     total_packets = 10000
     send_interval = 0.01      # seconds (10 ms)
 
-    address_port_bind = ("192.168.1.4", 2727)
+    address_port_bind = ("192.168.0.2", 2727)
     sock = create_udp_socket(address_port_bind)
     payload = b"A" * packet_size
 

@@ -1,5 +1,8 @@
 #include "goose_auth.h"
 #include "HMAC_SHA256_Auth.h"
+#include "Blake2b_Auth.h"
+#include "Blake2s_Auth.h"
+#include "Ascon_Auth.h"
 
 #include <string.h>
 
@@ -116,8 +119,16 @@ static uint16_t writeGOOSEInteger(uint8_t *buffer, uint8_t tag, uint32_t value)
 
 static uint16_t createAuthenticationExtension(uint8_t *extension, const GooseAuthConfig &config, uint16_t *authenticationValueOffset)
 {
-    if (config.algorithm != GOOSE_AUTH_HMAC_SHA256)
+    if (config.algorithm != GOOSE_AUTH_HMAC_SHA256 && 
+            config.algorithm != GOOSE_AUTH_BLAKE2b && 
+            config.algorithm != GOOSE_AUTH_BLAKE2s && 
+            config.algorithm != GOOSE_AUTH_ASCON) {
+        
+        Serial.println("ISSUE WITH NON-COMPATIBLE ALGO");
         return 0;
+    }
+
+    uint8_t tagSize = 0;
 
     uint8_t authenticationPart[64];
 
@@ -178,12 +189,29 @@ static uint16_t createAuthenticationExtension(uint8_t *extension, const GooseAut
     //
     // 8F 20 <32 bytes>
     // --------------------------------------------------
+    switch (config.algorithm)
+    {
+        case  GOOSE_AUTH_HMAC_SHA256:
+            tagSize = HMAC_SHA256_TAG_SIZE;
+            break;
+        case  GOOSE_AUTH_BLAKE2b:
+            tagSize = BLAKE2B_AUTH_TAG_SIZE;
+            break;
+        case  GOOSE_AUTH_BLAKE2s:
+        tagSize = BLAKE2S_AUTH_TAG_SIZE;
+            break;
+        case  GOOSE_AUTH_ASCON:
+            tagSize = ASCON_AUTH_TAG_SIZE;
+            break;
+        default:
+            break;
+    }
 
     authenticationPart[a++] = 0x8F;
 
     a += writeBERLength(
         authenticationPart + a,
-        HMAC_SHA256_TAG_SIZE
+        tagSize
     );
 
     uint16_t valueOffset = a;
@@ -191,10 +219,10 @@ static uint16_t createAuthenticationExtension(uint8_t *extension, const GooseAut
     memset(
         authenticationPart + a,
         0,
-        HMAC_SHA256_TAG_SIZE
+        tagSize
     );
 
-    a += HMAC_SHA256_TAG_SIZE;
+    a += tagSize;
 
     // --------------------------------------------------
     // A4 Authentication
@@ -341,11 +369,15 @@ GooseAuthResult addGooseAuthentication(uint8_t *frame, uint16_t frameLength, uin
     }
 
     // --------------------------------------------------
-    // HMAC-SHA256 only for now
+    // None of the defined
     // --------------------------------------------------
 
-    if (config.algorithm != GOOSE_AUTH_HMAC_SHA256)
+    if (config.algorithm != GOOSE_AUTH_HMAC_SHA256 && 
+            config.algorithm != GOOSE_AUTH_BLAKE2b && 
+            config.algorithm != GOOSE_AUTH_BLAKE2s && 
+            config.algorithm != GOOSE_AUTH_ASCON) {
         return result;
+    }
 
     // --------------------------------------------------
     // Check frame
@@ -533,17 +565,61 @@ GooseAuthResult addGooseAuthentication(uint8_t *frame, uint16_t frameLength, uin
     // --------------------------------------------------
     // Calculate HMAC
     // --------------------------------------------------
+    uint8_t tagSize = 0;
 
-    uint8_t tag[HMAC_SHA256_TAG_SIZE];
+    switch (config.algorithm)
+    {
+        case  GOOSE_AUTH_HMAC_SHA256:
+            tagSize = HMAC_SHA256_TAG_SIZE;
+            break;
+        case  GOOSE_AUTH_BLAKE2b:
+            tagSize = BLAKE2B_AUTH_TAG_SIZE;
+            break;
+        case  GOOSE_AUTH_BLAKE2s:
+        tagSize = BLAKE2S_AUTH_TAG_SIZE;
+            break;
+        case  GOOSE_AUTH_ASCON:
+            tagSize = ASCON_AUTH_TAG_SIZE;
+            break;
+        default:
+            break;
+    }
 
-    if (!calculateHMACSHA256(
-            frame + authenticationInputOffset,
-            authenticationInputLength,
-            config.key,
-            config.keyLength,
-            tag)) {
+    uint8_t tag[tagSize];
 
-        return result;
+    if (config.algorithm == GOOSE_AUTH_HMAC_SHA256){
+        if (!calculateHMACSHA256(
+                frame + authenticationInputOffset,
+                authenticationInputLength,
+                config.key,
+                config.keyLength,
+                tag)) {
+
+            return result;
+        }
+    }
+    else if (config.algorithm == GOOSE_AUTH_BLAKE2b){
+        calculateBLAKE2b(
+                frame + authenticationInputOffset,
+                authenticationInputLength,
+                config.key,
+                config.keyLength,
+                tag);
+        // TODO: what to do here to account for failure in tag calculation? Change to bool?
+    }
+    else if (config.algorithm == GOOSE_AUTH_BLAKE2s){
+        calculateBLAKE2s(
+                frame + authenticationInputOffset,
+                authenticationInputLength,
+                config.key,
+                config.keyLength,
+                tag);
+        // TODO: what to do here to account for failure in tag calculation? Change to bool?
+    }
+    else if (config.algorithm == GOOSE_AUTH_ASCON){
+        if (calculateASCON (frame + authenticationInputOffset, authenticationInputLength, config.key, tag) == 1){
+            return result;
+       }
     }
 
     // --------------------------------------------------
@@ -553,7 +629,7 @@ GooseAuthResult addGooseAuthentication(uint8_t *frame, uint16_t frameLength, uin
     memcpy(
         frame + authenticationValueOffset,
         tag,
-        HMAC_SHA256_TAG_SIZE
+        tagSize
     );
 
     // --------------------------------------------------
@@ -572,7 +648,7 @@ GooseAuthResult addGooseAuthentication(uint8_t *frame, uint16_t frameLength, uin
         authenticationValueOffset;
 
     result.authenticationValueLength =
-        HMAC_SHA256_TAG_SIZE;
+        tagSize;
 
     return result;
 }

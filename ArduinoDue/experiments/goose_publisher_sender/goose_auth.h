@@ -15,7 +15,10 @@
 
 enum GooseAuthAlgorithm {
     GOOSE_AUTH_NONE,
-    GOOSE_AUTH_HMAC_SHA256
+    GOOSE_AUTH_HMAC_SHA256,
+    GOOSE_AUTH_BLAKE2b,
+    GOOSE_AUTH_BLAKE2s,
+    GOOSE_AUTH_ASCON
 };
 
 struct GooseAuthConfig {

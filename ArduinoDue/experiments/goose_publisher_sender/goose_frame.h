@@ -53,6 +53,6 @@ struct GOOSEFrame {
     bool hasAuthentication;
 };
 
-GOOSEFrame createGOOSEFrame(uint8_t *frame, uint16_t frameBufferSize, const GOOSEConfig &config, int useVlanTag);
+GOOSEFrame createGOOSEFrame(uint8_t *frame, uint16_t frameBufferSize, const GOOSEConfig &config, int useVlanTag, uint8_t sqNum);
 
 #endif
