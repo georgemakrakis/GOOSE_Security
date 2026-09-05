@@ -2,8 +2,8 @@
 #include <Ethernet2.h>
 #include <EthernetUdp2.h>
 
-#include "goose_frame.h"
-#include "goose_auth.h"
+#include "1-goose_frame.h"
+#include "1-goose_auth.h"
 
 #define RAW_SOCKET 0
 #define UDP_SOCKET 1
@@ -90,8 +90,8 @@ const uint8_t key[] = {
 // #define AUTH_ALGORITHM GOOSE_AUTH_NONE
 // #define AUTH_ALGORITHM GOOSE_AUTH_HMAC_SHA256
 // #define AUTH_ALGORITHM GOOSE_AUTH_BLAKE2b
-#define AUTH_ALGORITHM GOOSE_AUTH_BLAKE2s
-// #define AUTH_ALGORITHM GOOSE_AUTH_ASCON
+// #define AUTH_ALGORITHM GOOSE_AUTH_BLAKE2s
+#define AUTH_ALGORITHM GOOSE_AUTH_ASCON
 
 // --------------------------------------------------
 // RX buffer

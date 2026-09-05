@@ -1,8 +1,8 @@
-#include "goose_auth.h"
-#include "HMAC_SHA256_Auth.h"
-#include "Blake2b_Auth.h"
-#include "Blake2s_Auth.h"
-#include "Ascon_Auth.h"
+#include "1-goose_auth.h"
+#include "1-HMAC_SHA256_Auth.h"
+#include "1-Blake2b_Auth.h"
+#include "1-Blake2s_Auth.h"
+#include "1-Ascon_Auth.h"
 
 GooseAuthResult verifyGooseAuthentication(const GOOSEFrame &goose, const GooseAuthConfig &config, int userVlanTag)
 {

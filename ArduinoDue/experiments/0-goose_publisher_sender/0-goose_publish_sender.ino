@@ -7,8 +7,8 @@
 #include <SPI.h>
 #include <Ethernet2.h>
 
-#include "goose_frame.h"
-#include "goose_auth.h"
+#include "1-goose_frame.h"
+#include "1-goose_auth.h"
 
 // --------------------------------------------------
 // W5500

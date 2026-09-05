@@ -3,7 +3,7 @@
 
 #include <Arduino.h>
 
-#include "goose_frame.h"
+#include "1-goose_frame.h"
 
 #define GOOSE_AUTH_NONE 0
 #define GOOSE_AUTH_HMAC_SHA256 1
