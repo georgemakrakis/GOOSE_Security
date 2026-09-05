@@ -21,6 +21,11 @@
 
 #define UDP_PORT 5000
 
+#define NTP_SERVER_IP IPAddress(192, 168, 0, 2)
+#define NTP_PORT 123
+#define NTP_LOCAL_PORT 49152
+#define NTP_SYNC_INTERVAL 60000UL
+
 #define MAX_RESULTS 100
 
 struct ExperimentResult {
@@ -90,8 +95,8 @@ const uint8_t key[] = {
 // #define AUTH_ALGORITHM GOOSE_AUTH_NONE
 // #define AUTH_ALGORITHM GOOSE_AUTH_HMAC_SHA256
 // #define AUTH_ALGORITHM GOOSE_AUTH_BLAKE2b
-// #define AUTH_ALGORITHM GOOSE_AUTH_BLAKE2s
-#define AUTH_ALGORITHM GOOSE_AUTH_ASCON
+#define AUTH_ALGORITHM GOOSE_AUTH_BLAKE2s
+// #define AUTH_ALGORITHM GOOSE_AUTH_ASCON
 
 // --------------------------------------------------
 // RX buffer
@@ -139,6 +144,106 @@ void logResults(){
 
 EthernetUDP udp;
 
+EthernetUDP ntpUdp;
+
+uint64_t ntpEpochUs = 0;
+uint32_t ntpMicros = 0;
+bool ntpSynchronized = false;
+uint32_t lastNtpSync = 0;
+
+bool synchronizeNTP()
+{
+    uint8_t packet[48];
+
+    memset(packet, 0, sizeof(packet));
+
+    // LI = 0
+    // Version = 4
+    // Mode = 3 (client)
+    packet[0] = 0x23;
+
+    if (!ntpUdp.beginPacket(NTP_SERVER_IP, NTP_PORT))
+        return false;
+
+    ntpUdp.write(packet, sizeof(packet));
+
+    if (!ntpUdp.endPacket())
+        return false;
+
+    uint32_t start = millis();
+
+    while (millis() - start < 2000) {
+
+        int packetSize = ntpUdp.parsePacket();
+
+        if (packetSize < 48)
+            continue;
+
+        ntpUdp.read(packet, sizeof(packet));
+
+        uint32_t seconds =
+            ((uint32_t)packet[40] << 24) |
+            ((uint32_t)packet[41] << 16) |
+            ((uint32_t)packet[42] << 8) |
+            ((uint32_t)packet[43]);
+
+        uint32_t fraction =
+            ((uint32_t)packet[44] << 24) |
+            ((uint32_t)packet[45] << 16) |
+            ((uint32_t)packet[46] << 8) |
+            ((uint32_t)packet[47]);
+
+        // NTP epoch starts in 1900.
+        // Unix epoch starts in 1970.
+        const uint32_t NTP_UNIX_OFFSET = 2208988800UL;
+
+        if (seconds < NTP_UNIX_OFFSET)
+            return false;
+
+        uint64_t unixSeconds =
+            (uint64_t)seconds - NTP_UNIX_OFFSET;
+
+        // Convert NTP fractional seconds to microseconds.
+        uint64_t fractionUs =
+            ((uint64_t)fraction * 1000000ULL) >> 32;
+
+        uint64_t currentEpochUs =
+            unixSeconds * 1000000ULL +
+            fractionUs;
+
+        ntpEpochUs = currentEpochUs;
+        ntpMicros = micros();
+
+        ntpSynchronized = true;
+
+        return true;
+    }
+
+    return false;
+}
+
+void synchronizeNTPIfNeeded()
+{
+    if (!ntpSynchronized ||
+        millis() - lastNtpSync >= NTP_SYNC_INTERVAL) {
+
+        if (synchronizeNTP()) {
+
+            lastNtpSync = millis();
+
+            Serial.println("NTP synchronized");
+        }
+    }
+}
+
+uint64_t getTimeUs()
+{
+    if (!ntpSynchronized)
+        return 0;
+
+    return ntpEpochUs +
+           (uint32_t)(micros() - ntpMicros);
+}
 
 // --------------------------------------------------
 // Receive one Ethernet frame from W5500 MACRAW
@@ -331,6 +436,8 @@ void receiveGOOSE()
             frame,
             &frameLength))
         return;
+    
+    uint64_t t_us = getTimeUs();
 
     // TODO: or start measuring here?
 
@@ -457,6 +564,7 @@ void receiveGOOSE()
 
     // TODO: Static for now, needs to change with time from NTP (millis or micros)
     results[resultCount].t_us = 1786209226422095LL;
+    results[resultCount].t_us = t_us;
 
     resultCount += 1;
     return;
@@ -526,6 +634,15 @@ void setup()
         "Socket 0 is in MACRAW mode"
     );
 
+    ntpUdp.begin(NTP_LOCAL_PORT);
+
+    Serial.println("Synchronizing NTP...");
+
+    if (synchronizeNTP())
+        Serial.println("NTP synchronized");
+    else
+        Serial.println("NTP synchronization FAILED");
+
     // --------------------------------------------------
     // Configure UDP
     //
@@ -562,6 +679,8 @@ void loop()
     receiveGOOSE();
 
     receiveUDP();
+
+    // synchronizeNTPIfNeeded();
 
     if(resultCount == MAX_RESULTS){
 
