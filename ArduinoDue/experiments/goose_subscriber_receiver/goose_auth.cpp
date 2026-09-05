@@ -59,8 +59,9 @@ GooseAuthResult verifyGooseAuthentication(const GOOSEFrame &goose, const GooseAu
     //
     // in the libiec61850 publisher.
     // --------------------------------------------------
-    Serial.print("VLAN USAGE: ");
-    Serial.println(userVlanTag);
+   
+    // Serial.print("VLAN USAGE: ");
+    // Serial.println(userVlanTag);
     
     if (userVlanTag == 0) {
         result.authenticationInputOffset = GOOSE_ETHERTYPE_OFFSET - 4;

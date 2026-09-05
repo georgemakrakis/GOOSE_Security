@@ -21,6 +21,17 @@
 
 #define UDP_PORT 5000
 
+#define MAX_RESULTS 100
+
+struct ExperimentResult {
+    double time_spent;
+    long long t_us;
+};
+
+ExperimentResult results[MAX_RESULTS];
+uint16_t resultCount = 0;
+
+
 // --------------------------------------------------
 // Arduino Due + Ethernet Shield 2
 // --------------------------------------------------
@@ -79,14 +90,48 @@ const uint8_t key[] = {
 // #define AUTH_ALGORITHM GOOSE_AUTH_NONE
 // #define AUTH_ALGORITHM GOOSE_AUTH_HMAC_SHA256
 // #define AUTH_ALGORITHM GOOSE_AUTH_BLAKE2b
-// #define AUTH_ALGORITHM GOOSE_AUTH_BLAKE2s
-#define AUTH_ALGORITHM GOOSE_AUTH_ASCON
+#define AUTH_ALGORITHM GOOSE_AUTH_BLAKE2s
+// #define AUTH_ALGORITHM GOOSE_AUTH_ASCON
 
 // --------------------------------------------------
 // RX buffer
 // --------------------------------------------------
 
 uint8_t frame[GOOSE_MAX_FRAME_SIZE];
+
+
+void printUint64(uint64_t value)
+{
+    if (value == 0) {
+        Serial.print("0");
+        return;
+    }
+
+    char buffer[21];
+    int i = 20;
+
+    buffer[i] = '\0';
+
+    while (value > 0) {
+        buffer[--i] = '0' + (value % 10);
+        value /= 10;
+    }
+
+    Serial.print(&buffer[i]);
+}
+
+void logResults(){
+    Serial.println("generation_time_msec,timestamp_publisher_usec_epoch");
+
+    for (uint16_t i = 0; i < resultCount; i++) {
+
+        Serial.print(results[i].time_spent, 8);
+        Serial.print(",");
+        printUint64(results[i].t_us);
+        
+        Serial.println();
+    }
+}
 
 // --------------------------------------------------
 // UDP
@@ -280,10 +325,14 @@ void receiveGOOSE()
 {
     uint16_t frameLength = 0;
 
+    // start measuring here
+
     if (!receiveEthernetFrame(
             frame,
             &frameLength))
         return;
+
+    // TODO: or start measuring here?
 
     // --------------------------------------------------
     // Basic frame check
@@ -302,6 +351,10 @@ void receiveGOOSE()
     // --------------------------------------------------
     // GOOSE parser
     // --------------------------------------------------
+    
+    // TODO: or start measuring here?
+    unsigned long start = micros();
+
 
     GOOSEFrame goose;
     
@@ -322,8 +375,8 @@ void receiveGOOSE()
         return;
     }
 
-    Serial.print("FRAME LEN: ");
-    Serial.println(frameLength);
+    // Serial.print("FRAME LEN: ");
+    // Serial.println(frameLength);
 
     // --------------------------------------------------
     // APPID filter
@@ -341,13 +394,13 @@ void receiveGOOSE()
     // Print Ethernet information
     // --------------------------------------------------
 
-    printEthernetHeader(frame);
+    // printEthernetHeader(frame);
 
     // --------------------------------------------------
     // Print GOOSE information and allData
     // --------------------------------------------------
 
-    printGOOSEFrame(goose);
+    // printGOOSEFrame(goose);
 
     // --------------------------------------------------
     // Authentication
@@ -373,25 +426,40 @@ void receiveGOOSE()
 
     if (AUTH_ALGORITHM != GOOSE_AUTH_NONE) {
 
-        Serial.print("Authentication: ");
+        
 
-        if (authResult.authenticated)
-            Serial.println("VALID");
-        else
+        if (!authResult.authenticated){
+            Serial.print("Authentication: ");
             Serial.println("INVALID");
+        }
+        // else{
+        //     Serial.print("Authentication: ");
+        //     Serial.println("VALID");
+        // }
 
-        Serial.print("Tag/MAC input offset: ");
-        Serial.println(
-            authResult.authenticationInputOffset
-        );
+        // Serial.print("Tag/MAC input offset: ");
+        // Serial.println(
+        //     authResult.authenticationInputOffset
+        // );
 
-        Serial.print("Tag input length: ");
-        Serial.println(
-            authResult.authenticationInputLength
-        );
+        // Serial.print("Tag input length: ");
+        // Serial.println(
+        //     authResult.authenticationInputLength
+        // );
     }
 
-    Serial.println();
+    // Serial.println();
+    unsigned long end = micros();
+    uint32_t elapsed_us = end - start;
+
+    double time_spent = elapsed_us / 1000.0;
+    results[resultCount].time_spent = time_spent;
+
+    // TODO: Static for now, needs to change with time from NTP (millis or micros)
+    results[resultCount].t_us = 1786209226422095LL;
+
+    resultCount += 1;
+    return;
 }
 
 
@@ -494,4 +562,20 @@ void loop()
     receiveGOOSE();
 
     receiveUDP();
+
+    if(resultCount == MAX_RESULTS){
+
+        Serial.println("verification_time_msec,timestamp_publisher_usec_epoch");
+        for (uint16_t i = 0; i < resultCount; i++) {
+            Serial.print(results[i].time_spent, 8);
+            Serial.print(",");
+            printUint64(results[i].t_us);
+        
+            Serial.println();
+        }
+
+        while (1) {
+
+        };
+    }
 }

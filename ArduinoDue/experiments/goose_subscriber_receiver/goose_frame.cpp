@@ -77,7 +77,7 @@ bool parseGOOSEFrame(const uint8_t *frame, uint16_t frameLength, GOOSEFrame *goo
     
     frame = frame + 2;
 
-    Serial.println("Parsing GOOSE Frame");
+    // Serial.println("Parsing GOOSE Frame");
 
     memset(goose, 0, sizeof(GOOSEFrame));
 
@@ -288,7 +288,7 @@ bool parseGOOSEFrame(const uint8_t *frame, uint16_t frameLength, GOOSEFrame *goo
                 authPos += authTotalLength;
             }
 
-            Serial.println("Done Auth Part");
+            // Serial.println("Done Auth Part");
         }
 
         pos += totalLength;
