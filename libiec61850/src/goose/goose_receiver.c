@@ -819,10 +819,12 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
 
             if(tag == 0x8f) { /* authentication TLV */
                 
-                printf("Crypto Algo %s\n", GooseReceiver_getCryptoAlgo(self));
+                // printf("Crypto Algo %s\n", GooseReceiver_getCryptoAlgo(self));
                 
                 int tagDataOffset = 0;
-                printf("VLAN USAGE: %d \n", GooseReceiver_getVlanUsage(self));
+
+                // printf("VLAN USAGE: %d \n", GooseReceiver_getVlanUsage(self));
+
                 if (GooseReceiver_getVlanUsage(self) == 0) {
                     tagDataOffset = 12;
                 }
@@ -834,11 +836,11 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                 int dataLength = 0;
                 // int dataLength = bufPos + (apduLength - extensionLength) + 7;
                 if (GooseReceiver_getVlanUsage(self) == 0) {
-                    dataLength = bufPos + (apduLength - elementLength - 2) + 8; // -2 for the TL
+                    dataLength = bufPos + (apduLength - elementLength - 2) + 7; // -2 for the TL
 
                 }
                 else if (GooseReceiver_getVlanUsage(self) == 1){
-                    dataLength = bufPos + (apduLength - elementLength - 2) + 3; // -2 for the TL
+                    dataLength = bufPos + (apduLength - elementLength - 2) + 2; // -2 for the TL
                 }
                 
                 unsigned char key[] = {0xb2, 0x60, 0x74, 0x47, 0x91, 0xfc, 0x34, 0x90, 0xf8, 0xce, 0x45, 0x53, 0x45, 0xe1, 0xeb, 0x9d, 0x16, 0x72, 0x3e, 0x79, 0x9a, 0x6e, 0xbc, 0xcc, 0x6f, 0x7b, 0x63, 0x0f, 0x14, 0xcc, 0xdf, 0x5b};
@@ -976,11 +978,11 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                     printf("Verification not successful, please abort...\n");
                 }
 
-                printf("Message is: \n");
-                for(int i = 0; i < dataLength; i++){
-                    printf("%.2x", message[i]);
-                }
-                printf(" for size %d \n", dataLength);
+                // printf("Message is: \n");
+                // for(int i = 0; i < dataLength; i++){
+                //     printf("%.2x", message[i]);
+                // }
+                // printf(" for size %d \n", dataLength);
 
                 // printf("EXTENSION: \n");
                 // for(int i=0; i<mac_bytes_size; i++){

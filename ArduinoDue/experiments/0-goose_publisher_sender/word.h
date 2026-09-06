@@ -2,38 +2,62 @@
 #define WORD_H_
 
 #include <stdint.h>
+#include <string.h>
 
-/* get byte from 64-bit Ascon word */
-#define GETBYTE(x, i) ((uint8_t)((uint64_t)(x) >> (8 * (i))))
+#include "forceinline.h"
+#include "lendian.h"
 
-/* set byte in 64-bit Ascon word */
-#define SETBYTE(b, i) ((uint64_t)(b) << (8 * (i)))
+typedef union {
+  uint64_t x;
+  uint32_t w[2];
+  uint8_t b[8];
+} word_t;
 
-/* set padding byte in 64-bit Ascon word */
-#define PAD(i) SETBYTE(0x01, i)
+#define U64TOWORD(x) U64LE(x)
+#define WORDTOU64(x) U64LE(x)
+#define LOAD(b, n) LOADBYTES(b, n)
+#define STORE(b, w, n) STOREBYTES(b, w, n)
 
-/* define domain separation bit in 64-bit Ascon word */
-#define DSEP() SETBYTE(0x80, 7)
+forceinline uint64_t ROR(uint64_t x, int n) { return x >> n | x << (-n & 63); }
 
-/* load bytes into 64-bit Ascon word */
-static inline uint64_t LOADBYTES(const uint8_t* bytes, int n) {
-  int i;
+forceinline uint64_t KEYROT(uint64_t hi2lo, uint64_t lo2hi) {
+  return lo2hi << 32 | hi2lo >> 32;
+}
+
+forceinline int NOTZERO(uint64_t a, uint64_t b) {
+  uint64_t result = a | b;
+  result |= result >> 32;
+  result |= result >> 16;
+  result |= result >> 8;
+  return ((((int)(result & 0xff) - 1) >> 8) & 1) - 1;
+}
+
+forceinline uint64_t PAD(int i) { return 0x01ull << (8 * i); }
+
+forceinline uint64_t DSEP() { return 0x80ull << 56; }
+
+forceinline uint64_t PRFS_MLEN(uint64_t len) { return len << 51; }
+
+forceinline uint64_t CLEAR(uint64_t w, int n) {
+  /* undefined for n == 0 */
+  uint64_t mask = ~0ull << (8 * n);
+  return w & mask;
+}
+
+forceinline uint64_t MASK(int n) {
+  /* undefined for n == 0 */
+  return ~0ull << (64 - 8 * n);
+}
+
+forceinline uint64_t LOADBYTES(const uint8_t* bytes, int n) {
   uint64_t x = 0;
-  for (i = 0; i < n; ++i) x |= SETBYTE(bytes[i], i);
-  return x;
+  memcpy(&x, bytes, n);
+  return U64TOWORD(x);
 }
 
-/* store bytes from 64-bit Ascon word */
-static inline void STOREBYTES(uint8_t* bytes, uint64_t x, int n) {
-  int i;
-  for (i = 0; i < n; ++i) bytes[i] = GETBYTE(x, i);
-}
-
-/* clear bytes in 64-bit Ascon word */
-static inline uint64_t CLEARBYTES(uint64_t x, int n) {
-  int i;
-  for (i = 0; i < n; ++i) x &= ~SETBYTE(0xff, i);
-  return x;
+forceinline void STOREBYTES(uint8_t* bytes, uint64_t w, int n) {
+  uint64_t x = WORDTOU64(w);
+  memcpy(bytes, &x, n);
 }
 
 #endif /* WORD_H_ */

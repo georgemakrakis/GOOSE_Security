@@ -3,6 +3,8 @@
 
 #include <Arduino.h>
 
+#include "1-goose_auth.h"
+
 #define GOOSE_MAX_FRAME_SIZE 600
 
 #define GOOSE_ETHERTYPE_OFFSET_VLAN 16
@@ -53,6 +55,6 @@ struct GOOSEFrame {
     bool hasAuthentication;
 };
 
-GOOSEFrame createGOOSEFrame(uint8_t *frame, uint16_t frameBufferSize, const GOOSEConfig &config, int useVlanTag, uint8_t sqNum);
+GOOSEFrame createGOOSEFrame(uint8_t *frame, uint16_t frameBufferSize, const GOOSEConfig &config, int useVlanTag, uint8_t sqNum, GooseAuthAlgorithm algorithm);
 
 #endif

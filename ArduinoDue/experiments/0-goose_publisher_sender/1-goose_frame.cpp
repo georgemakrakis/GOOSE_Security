@@ -1,5 +1,8 @@
 #include "1-goose_frame.h"
 #include <string.h>
+#include "1-goose_auth.h"
+
+#define AUTH_ALGORITHM_CASE GOOSE_AUTH_ASCON
 
 // --------------------------------------------------
 // BER encoding
@@ -104,7 +107,7 @@ static uint16_t writeGOOSEInteger(uint8_t *buffer, uint8_t tag, uint32_t value)
 // IEC 62351-6 authentication extension.
 // --------------------------------------------------
 
-static uint16_t createGOOSEPayload(uint8_t *payload, uint8_t sqNum)
+static uint16_t createGOOSEPayload(uint8_t *payload, uint8_t sqNum, GooseAuthAlgorithm algorithm)
 {
     uint8_t pdu[512];
     uint16_t p = 0;
@@ -116,7 +119,7 @@ static uint16_t createGOOSEPayload(uint8_t *payload, uint8_t sqNum)
     p += writeGOOSEString(
         pdu + p,
         0x80,
-        "ArduinoDue/LLN0$GO$gcb1"
+        "simpleIOGenericIO/LLN0$GO$gcbAnalogValues"
     );
 
     // --------------------------------------------------
@@ -136,7 +139,7 @@ static uint16_t createGOOSEPayload(uint8_t *payload, uint8_t sqNum)
     p += writeGOOSEString(
         pdu + p,
         0x82,
-        "ArduinoDue/LLN0$DS1"
+        "simpleIOGenericIO/LLN0$AnalogValues"
     );
 
     // --------------------------------------------------
@@ -146,7 +149,7 @@ static uint16_t createGOOSEPayload(uint8_t *payload, uint8_t sqNum)
     p += writeGOOSEString(
         pdu + p,
         0x83,
-        "ArduinoDue/LLN0$GO$gcb1"
+        "simpleIOGenericIO/LLN0$GO$gcbAnalogValues"
     );
 
     // --------------------------------------------------
@@ -303,6 +306,19 @@ static uint16_t createGOOSEPayload(uint8_t *payload, uint8_t sqNum)
         sizeof(integer5678)
     );
 
+    // Add the above 4 more times
+    if (algorithm == AUTH_ALGORITHM_CASE){
+        for (int x=0; x < 4; x++){
+
+            a += writeTLV(
+                allData + a,
+                0x85,
+                integer5678,
+                sizeof(integer5678)
+            );
+        }
+    }
+
     // --------------------------------------------------
     // allData wrapper
     // --------------------------------------------------
@@ -346,7 +362,7 @@ static uint16_t createGOOSEPayload(uint8_t *payload, uint8_t sqNum)
 // Create complete Ethernet GOOSE frame
 // --------------------------------------------------
 
-GOOSEFrame createGOOSEFrame(uint8_t *frame, uint16_t frameBufferSize, const GOOSEConfig &config, int useVlanTag, uint8_t sqNum)
+GOOSEFrame createGOOSEFrame(uint8_t *frame, uint16_t frameBufferSize, const GOOSEConfig &config, int useVlanTag, uint8_t sqNum, GooseAuthAlgorithm algorithm)
 {
     GOOSEFrame result;
 
@@ -462,7 +478,8 @@ GOOSEFrame createGOOSEFrame(uint8_t *frame, uint16_t frameBufferSize, const GOOS
     uint16_t goosePduLength =
         createGOOSEPayload(
             frame + goosePduOffset,
-            sqNum
+            sqNum,
+            algorithm
         );
 
     if (goosePduLength == 0)

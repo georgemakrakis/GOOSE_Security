@@ -126,7 +126,7 @@ void printUint64(uint64_t value)
 }
 
 void logResults(){
-    Serial.println("generation_time_msec,timestamp_publisher_usec_epoch");
+    Serial.println("processing_time_msec,timestamp_receiver_usec_epoch");
 
     for (uint16_t i = 0; i < resultCount; i++) {
 
@@ -634,6 +634,7 @@ void setup()
         "Socket 0 is in MACRAW mode"
     );
 
+    // Configure NTP
     ntpUdp.begin(NTP_LOCAL_PORT);
 
     Serial.println("Synchronizing NTP...");
@@ -684,14 +685,7 @@ void loop()
 
     if(resultCount == MAX_RESULTS){
 
-        Serial.println("verification_time_msec,timestamp_publisher_usec_epoch");
-        for (uint16_t i = 0; i < resultCount; i++) {
-            Serial.print(results[i].time_spent, 8);
-            Serial.print(",");
-            printUint64(results[i].t_us);
-        
-            Serial.println();
-        }
+        logResults();
 
         while (1) {
 
