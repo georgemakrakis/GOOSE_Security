@@ -95,8 +95,8 @@ const uint8_t key[] = {
 // #define AUTH_ALGORITHM GOOSE_AUTH_NONE
 // #define AUTH_ALGORITHM GOOSE_AUTH_HMAC_SHA256
 // #define AUTH_ALGORITHM GOOSE_AUTH_BLAKE2b
-#define AUTH_ALGORITHM GOOSE_AUTH_BLAKE2s
-// #define AUTH_ALGORITHM GOOSE_AUTH_ASCON
+// #define AUTH_ALGORITHM GOOSE_AUTH_BLAKE2s
+#define AUTH_ALGORITHM GOOSE_AUTH_ASCON
 
 // --------------------------------------------------
 // RX buffer
@@ -431,13 +431,13 @@ void receiveGOOSE()
     uint16_t frameLength = 0;
 
     // start measuring here
+    unsigned long start = micros();
+    uint64_t timestamp = getTimeUs();
 
     if (!receiveEthernetFrame(
             frame,
             &frameLength))
         return;
-    
-    uint64_t t_us = getTimeUs();
 
     // TODO: or start measuring here?
 
@@ -460,7 +460,6 @@ void receiveGOOSE()
     // --------------------------------------------------
     
     // TODO: or start measuring here?
-    unsigned long start = micros();
 
 
     GOOSEFrame goose;
@@ -563,8 +562,8 @@ void receiveGOOSE()
     results[resultCount].time_spent = time_spent;
 
     // TODO: Static for now, needs to change with time from NTP (millis or micros)
-    results[resultCount].t_us = 1786209226422095LL;
-    results[resultCount].t_us = t_us;
+    // results[resultCount].t_us = 1786209226422095LL;
+    results[resultCount].t_us = timestamp;
 
     resultCount += 1;
     return;

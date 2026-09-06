@@ -1,8 +1,8 @@
-// #define AUTH_ALGORITHM GOOSE_AUTH_NONE
+#define AUTH_ALGORITHM GOOSE_AUTH_NONE
 // #define AUTH_ALGORITHM GOOSE_AUTH_HMAC_SHA256
 // #define AUTH_ALGORITHM GOOSE_AUTH_BLAKE2b
 // #define AUTH_ALGORITHM GOOSE_AUTH_BLAKE2s
-#define AUTH_ALGORITHM GOOSE_AUTH_ASCON
+// #define AUTH_ALGORITHM GOOSE_AUTH_ASCON
 
 #include <SPI.h>
 #include <Ethernet2.h>
@@ -384,7 +384,7 @@ bool sendGOOSE()
 
     GooseAuthConfig authConfig =
         createAuthConfig();
-        
+
     GOOSEFrame goose =
         createGOOSEFrame(
             frame,
@@ -443,21 +443,7 @@ bool sendGOOSE()
         frameLength = 60;
     }
 
-    uint32_t end = micros();
-
-    uint32_t elapsedUs =
-        end - start;
-
-    if (resultCount < MAX_RESULTS) {
-
-        results[resultCount].time_spent =
-            elapsedUs / 1000.0;
-
-        results[resultCount].t_us =
-            getTimeUs();
-
-        resultCount++;
-    }
+    
 
     // Serial.print("SqNum: ");
     // Serial.println(sqNum);
@@ -475,7 +461,20 @@ bool sendGOOSE()
     
     sqNum++;
 
-    return sendEthernetFrame(frame, frameLength);
+    if(!sendEthernetFrame(frame, frameLength)){
+        return false;
+    }
+    
+    uint32_t end = micros();
+    uint64_t timestamp = getTimeUs();
+
+    uint32_t elapsedUs = end - start;
+
+    results[count].time_spent = elapsedUs / 1000.0;
+
+    results[count].t_us = timestamp;
+
+    return true;
 }
 
 // --------------------------------------------------
@@ -486,7 +485,7 @@ void logResults()
 {
     Serial.println("generation_time_msec,timestamp_publisher_usec_epoch");
 
-    for (uint16_t i = 0; i < resultCount; i++) {
+    for (uint16_t i = 0; i < count; i++) {
 
         Serial.print(results[i].time_spent, 8);
 

@@ -37,9 +37,11 @@ LIB_SOURCE_DIRS += src/logging
 
 LIB_SOURCE_DIRS += \
 	$(CRYPTO_DIR)/blake2/ \
-    $(CRYPTO_DIR)/ascon-c/crypto_auth/asconmacv13/ref/ \
-    $(CRYPTO_DIR)/ascon-c/crypto_aead/asconaead128/ref/
+	$(CRYPTO_DIR)/ascon-c/crypto_auth/asconmacv13/opt32/ \
+    $(CRYPTO_DIR)/ascon-c/crypto_aead/asconaead128/opt32/
 
+#     $(CRYPTO_DIR)/ascon-c/crypto_auth/asconmacv13/ref/ \
+#     $(CRYPTO_DIR)/ascon-c/crypto_aead/asconaead128/ref/
 
 ifndef EXCLUDE_ETHERNET_WINDOWS
 LIB_SOURCE_DIRS += src/goose
@@ -191,8 +193,11 @@ CFLAGS += \
     -I$(SODIUM_DIR)/include \
     -I$(CRYPTO_DIR)/blake2 \
     -I$(CRYPTO_DIR)/ascon-c/tests \
-    -I$(CRYPTO_DIR)/ascon-c/crypto_auth/asconmacv13/ref \
-    -I$(CRYPTO_DIR)/ascon-c/crypto_aead/asconaead128/ref
+	-I$(CRYPTO_DIR)/ascon-c/crypto_auth/asconmacv13/opt32 \
+    -I$(CRYPTO_DIR)/ascon-c/crypto_aead/asconaead128/opt32
+
+#     -I$(CRYPTO_DIR)/ascon-c/crypto_auth/asconmacv13/ref \
+#     -I$(CRYPTO_DIR)/ascon-c/crypto_aead/asconaead128/ref
 
 CFLAGS += -static -O2
 
