@@ -1,5 +1,8 @@
 results/
 
+analysis/ntp
+analysis/ptp
+
 *.o
 *.a
 

@@ -47,11 +47,12 @@ def main() -> None:
 
     destinations = (
         ("192.168.0.3", 5000),
-        ("192.168.0.4", 5000),
+        ("192.168.0.5", 5000),
     )
 
     packet_size = 207          # bytes
-    total_packets = 10000
+    # total_packets = 10000
+    total_packets = 100000000000000000000000000000
     send_interval = 0.01      # seconds (10 ms)
 
     address_port_bind = ("192.168.0.2", 2727)

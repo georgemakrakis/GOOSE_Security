@@ -47,9 +47,11 @@ main(int argc, char **argv)
 
     LinkedList dataSetValues = LinkedList_create();
 
-    LinkedList_add(dataSetValues, MmsValue_newIntegerFromInt32(1234));
-    LinkedList_add(dataSetValues, MmsValue_newBinaryTime(false));
-    LinkedList_add(dataSetValues, MmsValue_newIntegerFromInt32(5678));
+    LinkedList_add(dataSetValues, MmsValue_newBoolean(true));
+
+    // LinkedList_add(dataSetValues, MmsValue_newIntegerFromInt32(1234));
+    // LinkedList_add(dataSetValues, MmsValue_newBinaryTime(false));
+    // LinkedList_add(dataSetValues, MmsValue_newIntegerFromInt32(5678));
 
     if(dataSetEntries > 3){
         for (int i = 3; i < dataSetEntries; i++){
@@ -103,16 +105,17 @@ main(int argc, char **argv)
     }
 
     if (publisher) {
-        GoosePublisher_setGoCbRef(publisher, "simpleIOGenericIO/LLN0$GO$gcbAnalogValues");
+        GoosePublisher_setGoCbRef(publisher, "simpleEmerg/LLN0$GO$gcbEmergValues");
         GoosePublisher_setConfRev(publisher, 1);
-        GoosePublisher_setDataSetRef(publisher, "simpleIOGenericIO/LLN0$AnalogValues");
+        GoosePublisher_setDataSetRef(publisher, "simpleEmerg/LLN0$EmergVal");
         GoosePublisher_setTimeAllowedToLive(publisher, 500);
 
         int i = 0;
 
-        for (i = 0; i < 100; i++) {
+        for (i = 0; i < 1000; i++) {
         // for (i = 0; i < 1; i++) {
-            Thread_sleep(500);
+            // Thread_sleep(500); 
+            Thread_sleep(31); //≈32 frames/s per T1-1 Case Study.
 
              if (GoosePublisher_publish(publisher, dataSetValues) == -1) {
                 printf("Error sending message!\n");

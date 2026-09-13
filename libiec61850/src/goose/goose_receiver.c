@@ -1542,14 +1542,16 @@ GooseReceiver_tick(GooseReceiver self)
 
     int packetSize = Ethernet_receivePacket(self->ethSocket, self->buffer, ETH_BUFFER_LENGTH);
 
+    // For timestamp
+    struct timespec ts_receive;
+    clock_gettime(CLOCK_REALTIME, &ts_receive);
+
     if (packetSize > 0) {
         
         parseGooseMessage(self, self->buffer, packetSize);
         // Measure time
         clock_gettime(CLOCK_MONOTONIC, &end);
-        // For timestamp
-        struct timespec ts_receive;
-        clock_gettime(CLOCK_REALTIME, &ts_receive);
+        
 
         double time_spent = (end.tv_sec - start.tv_sec) * 1000.0;
         time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0;

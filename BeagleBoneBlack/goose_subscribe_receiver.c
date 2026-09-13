@@ -112,7 +112,7 @@ main(int argc, char** argv)
     
     
     // For the Arduino (test)
-    GooseSubscriber subscriber = GooseSubscriber_create("ArduinoDue/LLN0$GO$gcb1", NULL);
+    GooseSubscriber subscriber = GooseSubscriber_create("simpleEmerg/LLN0$GO$gcbEmergValues", NULL);
 
     uint8_t dstMac[6] = {0x01,0x0c,0xcd,0x01,0x00,0x01};
     GooseSubscriber_setDstMac(subscriber, dstMac);
