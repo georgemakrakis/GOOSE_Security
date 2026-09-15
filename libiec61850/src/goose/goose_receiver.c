@@ -1536,18 +1536,19 @@ GooseReceiver_stopThreadless(GooseReceiver self)
 bool
 GooseReceiver_tick(GooseReceiver self)
 {   
-    // Start measuring time
-    struct timespec start, end;
-    clock_gettime(CLOCK_MONOTONIC, &start); // Start time
-
-    int packetSize = Ethernet_receivePacket(self->ethSocket, self->buffer, ETH_BUFFER_LENGTH);
 
     // For timestamp
     struct timespec ts_receive;
     clock_gettime(CLOCK_REALTIME, &ts_receive);
+    
+    int packetSize = Ethernet_receivePacket(self->ethSocket, self->buffer, ETH_BUFFER_LENGTH);
 
     if (packetSize > 0) {
         
+        // Start measuring time
+        struct timespec start, end;
+        clock_gettime(CLOCK_MONOTONIC, &start); // Start time
+
         parseGooseMessage(self, self->buffer, packetSize);
         // Measure time
         clock_gettime(CLOCK_MONOTONIC, &end);

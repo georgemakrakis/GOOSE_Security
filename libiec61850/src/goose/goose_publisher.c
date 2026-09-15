@@ -778,16 +778,14 @@ GoosePublisher_publish(GoosePublisher self, LinkedList dataSet)
     if (DEBUG_GOOSE_PUBLISHER)
         printf("GOOSE_PUBLISHER: send GOOSE message\n");
 
-    
-
-    Ethernet_sendPacket(self->ethernetSocket, self->buffer, self->payloadStart + self->payloadLength);
-    
     // Measure and print time
     clock_gettime(CLOCK_MONOTONIC, &end);
 
     // For timestamp
     struct timespec ts_send;
     clock_gettime(CLOCK_REALTIME, &ts_send);
+    
+    Ethernet_sendPacket(self->ethernetSocket, self->buffer, self->payloadStart + self->payloadLength);
 
     double time_spent = (end.tv_sec - start.tv_sec) * 1000.0;
     time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0;

@@ -2,7 +2,27 @@ import csv
 import glob
 import os
 from itertools import chain
+import numpy as np
+import matplotlib.pyplot as plt
 
+sizes_mapping = {
+    "3": "size_3_161",
+    "15": "size_15_209",
+    "30": "size_30_269",
+}
+
+def get_std_var(list_of_interest):
+    return np.std(list_of_interest), np.var(list_of_interest)
+
+def get_boxplot(data):
+    fig, ax = plt.subplots(figsize=(6, 5))
+    
+    # ax.bxp(box_stats, showfliers=True)
+    ax.boxplot(data, showfliers=False)
+    ax.set_ylabel("Value")
+    ax.set_title("Box Plot")
+
+    fig.savefig("./analysis/boxplot.png", dpi=300, bbox_inches="tight")
 
 def read_files_by_pattern(directory, pattern, encoding='utf-8'):
     file_paths = glob.glob(os.path.join(directory, pattern))
@@ -18,7 +38,7 @@ def read_files_by_pattern(directory, pattern, encoding='utf-8'):
             # TODO: shall that be a dictionary instead of tuple?
             file_contents = [ (float(row[0]), int(row[1])) for row in reader]
             if len(file_contents) != 1000:
-                print (f"Issue with length of data in {file_path}")
+                print (f"Issue with length of data in {file_path}. Len is: {len(file_contents)}")
                 return []
             # for row in reader:
             #     print(row)
@@ -26,61 +46,154 @@ def read_files_by_pattern(directory, pattern, encoding='utf-8'):
     # "Hack" to remove the first packet from publisher and receiver (omnipresent) since it causes too much overhead.
     return file_contents[1:]
 
-def main(algos=[""], num_entries=["3"]) -> int:
+def main(algos=[""], num_entries=["3"], time_proto="npt", device="BBB") -> int:
 
     print("*" * 32)
-    print(f"Results for algos: {algos} and num_entries: {num_entries}")
+    print(f"Device {device} - Results for algos: {algos} and num_entries: {num_entries}")
     print("*" * 32)
     
     entities = ["publisher", "receiver"]
 
     for algo in algos:
+        print("********************************")
         for entries in num_entries:
             timestamps_publisher = []
             timestamps_receiver = []
-            for entity in entities:    
+
+            e2e = []
+            gen_times = []
+            proc_times = []
+            transmission_delays = []
+
+            # for entity in entities:    
+
+            #     # get the correct folder for each byte size
+            #     size_folder = sizes_mapping[entries]
             
-                # directory = "./results/"
-                directory = "./results/2026-02-16/"
+            #     # directory = "./results/"
+            #     directory = f"./analysis/{time_proto}/publisher_subscriber_separate/{device}/{size_folder}"
 
-                pattern = f"{entity}_{algo}_{entries}_*.csv"
+            #     pattern = f"{entity}_{algo}_{entries}_*.csv"
 
-                contents = read_files_by_pattern(directory, pattern)
+            #     contents = read_files_by_pattern(directory, pattern)
+
+            #     avg_msec = (sum([result[0] for result in contents]) / len([result[0] for result in contents]))
+            #     print(f"AVG for {entity}_{algo}_{entries}: {avg_msec} msec")
+            #     # print(f"AVG for {entity}_{algo}_{entries}: {avg_msec * 1000} usec")
+            #     print("Box Plot Stats:")
+            #     stats = np.percentile([result[0] for result in contents], [0, 25, 50, 75, 100])
+            #     print(stats)
                 
-                if entity == "publisher":
-                    timestamps_publisher = [result[1] for result in contents]
-                else:
-                    timestamps_receiver = [result[1] for result in contents]
+            #     print("")
 
-                avg_usec = (sum([result[0] for result in contents]) / len([result[0] for result in contents])) * 1000
-                print(f"AVG for {entity}_{algo}_{entries}: {avg_usec} usec")
+            #     if entity == "publisher":
+            #         gen_times = [result[0] for result in contents]
+            #     elif entity == "receiver":
+            #         proc_times = [result[0] for result in contents]
 
-                # for i, file_lines in enumerate(contents, 1):
-                #     print(f"Contents of file {i}:")
-                #     for line in file_lines:
-                #         print(line)
-                #     print()
+            #     # for i, file_lines in enumerate(contents, 1):
+            #     #     print(f"Contents of file {i}:")
+            #     #     for line in file_lines:
+            #     #         print(line)
+            #     #     print()
             
-            # TODO: here compare the timestamps and print the tranmission delay
-            if len(timestamps_publisher) == len(timestamps_receiver):
-                transmission_delays = [timestamp_receiver - timestamp_publisher for timestamp_publisher, timestamp_receiver in zip(timestamps_publisher, timestamps_receiver)]
-                avg_transmission_delay = (sum(transmission_delays) / len(transmission_delays))
-                print(f"AVG TRANSMISSION delay for {algo}_{entries}: {avg_transmission_delay} usec")
+            
+            counterpart_device = ""
+            entity = "receiver"
+            counterpart_entity = "publisher"
+            if (device == "BBB"):
+                counterpart_device = "RPi"
+            elif (device == "RPi"):
+                counterpart_device = "BBB"
+                
+            size_folder = sizes_mapping[entries]                 
+            # directory = "./results/"
+            # directory = f"./analysis/{time_proto}/publisher_subscriber_separate/{device}/{size_folder}"
 
+            directory = f"./analysis/{time_proto}_test_3/{device}"
+            # directory = f"./analysis/{time_proto}_old/publisher_subscriber_separate/{device}/{size_folder}"
+            pattern = f"{entity}_{algo}_{entries}_*.csv"
+            contents_device = read_files_by_pattern(directory, pattern)
+        
+            # directory = "./results/"
+            # directory = f"./analysis/{time_proto}/publisher_subscriber_separate/{counterpart_device}/{size_folder}"
+
+            directory = f"./analysis/{time_proto}_test_3/{counterpart_device}"
+            # directory = f"./analysis/{time_proto}_old/publisher_subscriber_separate/{counterpart_device}/{size_folder}"
+            pattern = f"{counterpart_entity}_{algo}_{entries}_*.csv"
+            contents_coutnerpart = read_files_by_pattern(directory, pattern)
+
+            avg_msec_gen = (sum([result[0] for result in contents_coutnerpart]) / len([result[0] for result in contents_coutnerpart]))
+
+            print(f"AVG for Generation {algo}_{entries}: {avg_msec_gen} msec")
+            # print("Box Plot Stats:")
+            # stats = np.percentile([result[0] for result in contents_coutnerpart], [0, 25, 50, 75, 100])
+            # print(stats)
+
+            gen_times = [result[0] for result in contents_coutnerpart]
+            gen_std, gen_var = get_std_var(gen_times)
+            print(f"STD and VAR for Generation {algo}_{entries}: {gen_std.astype(str)}, {gen_var.astype(str)}")
+
+            avg_msec_proc = (sum([result[0] for result in contents_device]) / len([result[0] for result in contents_device]))
+            print(f"AVG for Processing  {algo}_{entries}: {avg_msec_proc} msec")
+            # print("Box Plot Stats:")
+            # stats = np.percentile([result[0] for result in contents_device], [0, 25, 50, 75, 100])
+            # print(stats)
+
+            proc_times = [result[0] for result in contents_device]
+
+            proc_std, proc_var = get_std_var(proc_times)
+            print(f"STD and VAR for Processing {algo}_{entries}: {proc_std.astype(str)}, {proc_var.astype(str)}")
+
+            
+            timestamps_publisher = [result[1] for result in contents_coutnerpart]
+            timestamps_receiver = [result[1] for result in contents_device]
+
+            
+            if len(timestamps_publisher) == len(timestamps_receiver):
+                transmission_delays = [ ( abs(timestamp_receiver - timestamp_publisher) * 0.001) for timestamp_publisher, timestamp_receiver in zip(timestamps_publisher, timestamps_receiver)]
+                avg_transmission_delay = (sum(transmission_delays) / len(transmission_delays))
+                # print(f"AVG TRANSMISSION delay for message flow {counterpart_device} --> {device} with {algo}_{entries}: {avg_transmission_delay * 1000} usec")
+                print(f"AVG TRANSMISSION delay for message flow {counterpart_device} --> {device} with {algo}_{entries}: {avg_transmission_delay} msec")
+
+                # TODO: Here calc the values to create the box plots i.e. min, first quart, median, third quart, max
+                # print("Box Plot Stats:")
+                # stats = np.percentile(transmission_delays, [0, 25, 50, 75, 100])
+                # print(stats)
+
+                trans_std, trans_var = get_std_var(transmission_delays)
+                print(f"STD and VAR for Transmission {algo}_{entries}: {trans_std.astype(str)}, {trans_var.astype(str)}")
+
+            for i, entry in enumerate(gen_times):
+                e2e.append(gen_times[i] + proc_times[i] + transmission_delays[i])
+
+            avg_E2E_delay = (sum(e2e) / len(e2e))
+            print(f"AVG E2E delay for mssage flow {counterpart_device} --> {device} with {algo}_{entries}: {avg_E2E_delay} msec")
+
+            e2e_std, e2e_var = get_std_var(e2e)
+            print(f"STD and VAR for E2E Delay {algo}_{entries}: {e2e_std.astype(str)}, {e2e_var.astype(str)}")
             print("")
 
     return 0
 
 if __name__ == '__main__':
-    algos = ["none", "hmac", "gmac", "blake2b", "blake2s", "ascon"]
+    algos = ["none", "hmac", "blake2b", "blake2s", "ascon"]
+    # algos = ["none", "hmac", "gmac", "blake2b", "blake2s", "ascon"]
     # algos = ["none", "hmac", "gmac", "blake2b", "ascon"]
     # algos = ["hmac", "ascon"]
     # algos = ["ascon"]
+    # algos = ["none"]
 
     # String as number since the GOOSE program will convert it to integer.
-    num_entries = ["3", "4", "5", "6"]
+    # num_entries = ["3", "15", "30"]
     # num_entries = ["3", "4"]
-    # num_entries = ["3"]
+    num_entries = ["3"]
+
+    # device = "BBB"
+    device = "RPi"
+
+    # time_proto = "ntp"
+    time_proto = "ptp"
 
     
-    main(algos=algos, num_entries=num_entries)
+    main(algos=algos, num_entries=num_entries, time_proto=time_proto, device=device)
