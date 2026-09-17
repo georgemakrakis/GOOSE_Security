@@ -14,10 +14,11 @@ sizes_mapping = {
 
 def init_csv(filename):
     with open(filename, "w", newline="") as csvfile:
-        fieldnames = ["algo", "gen_avg_time", "gen_std", "gen_var", 
-                      "proc_avg_time", "proc_std", "proc_var", 
-                      "trans_avg_time", "trans_std", "trans_var", 
-                      "e2e_avg_time", "e2e_std", "e2e_var"]
+        fieldnames = ["algo", "gen_avg_time", "proc_avg_time", "trans_avg_time", "e2e_avg_time"
+                      "gen_std", "gen_var", 
+                      "proc_std", "proc_var", 
+                      "trans_std", "trans_var", 
+                      "e2e_std", "e2e_var"]
         writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
 
         writer.writeheader()
@@ -26,10 +27,10 @@ def save_to_csv(filename, algo, gen_avg_time, gen_std, gen_var, proc_avg_time, p
     
     with open(filename, "a", newline="") as csvfile:
         spamwriter = csv.writer(csvfile, delimiter=",")
-        spamwriter.writerow([algo, gen_avg_time, gen_std, gen_var, 
-                             proc_avg_time, proc_std, proc_var, 
-                             trans_avg_time, trans_std, trans_var, 
-                             e2e_avg_time, e2e_std, e2e_var])
+        spamwriter.writerow([algo, gen_avg_time, proc_avg_time, trans_avg_time, e2e_avg_time, 
+                            gen_std, gen_var, proc_std, proc_var, 
+                            trans_std, trans_var, 
+                            e2e_std, e2e_var])
 
     return
 
