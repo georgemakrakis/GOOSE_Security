@@ -1,4 +1,5 @@
 import csv
+from datetime import datetime
 import glob
 import os
 from itertools import chain
@@ -10,6 +11,27 @@ sizes_mapping = {
     "15": "size_15_209",
     "30": "size_30_269",
 }
+
+def init_csv(filename):
+    with open(filename, "w", newline="") as csvfile:
+        fieldnames = ["algo", "gen_avg_time", "gen_std", "gen_var", 
+                      "proc_avg_time", "proc_std", "proc_var", 
+                      "trans_avg_time", "trans_std", "trans_var", 
+                      "e2e_avg_time", "e2e_std", "e2e_var"]
+        writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
+
+        writer.writeheader()
+
+def save_to_csv(filename, algo, gen_avg_time, gen_std, gen_var, proc_avg_time, proc_std, proc_var, trans_avg_time, trans_std, trans_var, e2e_avg_time, e2e_std, e2e_var):
+    
+    with open(filename, "a", newline="") as csvfile:
+        spamwriter = csv.writer(csvfile, delimiter=",")
+        spamwriter.writerow([algo, gen_avg_time, gen_std, gen_var, 
+                             proc_avg_time, proc_std, proc_var, 
+                             trans_avg_time, trans_std, trans_var, 
+                             e2e_avg_time, e2e_std, e2e_var])
+
+    return
 
 def get_std_var(list_of_interest):
     return np.std(list_of_interest), np.var(list_of_interest)
@@ -54,9 +76,16 @@ def main(algos=[""], num_entries=["3"], time_proto="npt", device="BBB") -> int:
     
     entities = ["publisher", "receiver"]
 
-    for algo in algos:
+
+    now = datetime.now()
+    dt_string = now.strftime("%d-%m-%Y_%H%M%S")
+
+        
+    for entries in num_entries:
         print("********************************")
-        for entries in num_entries:
+        csv_filename = f"./analysis/{device}_{entries}_{dt_string}.csv"
+        init_csv(csv_filename)
+        for algo in algos:
             timestamps_publisher = []
             timestamps_receiver = []
 
@@ -108,17 +137,17 @@ def main(algos=[""], num_entries=["3"], time_proto="npt", device="BBB") -> int:
                 
             size_folder = sizes_mapping[entries]                 
             # directory = "./results/"
-            # directory = f"./analysis/{time_proto}/publisher_subscriber_separate/{device}/{size_folder}"
+            directory = f"./analysis/{time_proto}/publisher_subscriber_separate/{device}/{size_folder}"
 
-            directory = f"./analysis/{time_proto}_test_3/{device}"
+            # directory = f"./analysis/{time_proto}_test_3/{device}"
             # directory = f"./analysis/{time_proto}_old/publisher_subscriber_separate/{device}/{size_folder}"
             pattern = f"{entity}_{algo}_{entries}_*.csv"
             contents_device = read_files_by_pattern(directory, pattern)
         
             # directory = "./results/"
-            # directory = f"./analysis/{time_proto}/publisher_subscriber_separate/{counterpart_device}/{size_folder}"
+            directory = f"./analysis/{time_proto}/publisher_subscriber_separate/{counterpart_device}/{size_folder}"
 
-            directory = f"./analysis/{time_proto}_test_3/{counterpart_device}"
+            # directory = f"./analysis/{time_proto}_test_3/{counterpart_device}"
             # directory = f"./analysis/{time_proto}_old/publisher_subscriber_separate/{counterpart_device}/{size_folder}"
             pattern = f"{counterpart_entity}_{algo}_{entries}_*.csv"
             contents_coutnerpart = read_files_by_pattern(directory, pattern)
@@ -174,6 +203,8 @@ def main(algos=[""], num_entries=["3"], time_proto="npt", device="BBB") -> int:
             print(f"STD and VAR for E2E Delay {algo}_{entries}: {e2e_std.astype(str)}, {e2e_var.astype(str)}")
             print("")
 
+            save_to_csv(csv_filename, algo, avg_msec_gen, gen_std, gen_var, avg_msec_proc, proc_std, proc_var, avg_transmission_delay, trans_std, trans_var, avg_E2E_delay, e2e_std, e2e_var)
+
     return 0
 
 if __name__ == '__main__':
@@ -185,12 +216,14 @@ if __name__ == '__main__':
     # algos = ["none"]
 
     # String as number since the GOOSE program will convert it to integer.
-    # num_entries = ["3", "15", "30"]
-    # num_entries = ["3", "4"]
-    num_entries = ["3"]
+    num_entries = ["3", "15", "30"]
 
-    # device = "BBB"
-    device = "RPi"
+    # num_entries = ["3"]
+    # num_entries = ["15"]
+    # num_entries = ["30"]
+
+    device = "BBB"
+    # device = "RPi"
 
     # time_proto = "ntp"
     time_proto = "ptp"
