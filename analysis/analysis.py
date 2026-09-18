@@ -37,15 +37,76 @@ def save_to_csv(filename, algo, gen_avg_time, gen_std, gen_var, proc_avg_time, p
 def get_std_var(list_of_interest):
     return np.std(list_of_interest), np.var(list_of_interest)
 
-def get_boxplot(data):
-    fig, ax = plt.subplots(figsize=(6, 5))
-    
-    # ax.bxp(box_stats, showfliers=True)
-    ax.boxplot(data, showfliers=False)
-    ax.set_ylabel("Value")
-    ax.set_title("Box Plot")
+import matplotlib.pyplot as plt
+import numpy as np
 
-    fig.savefig("./analysis/boxplot.png", dpi=300, bbox_inches="tight")
+
+def create_boxplots(all_data, labels=None, ylabel="Value",
+                    title="Box Plot", filename="boxplots.png"):
+
+    if labels is None:
+        labels = [f"Data {i + 1}" for i in range(len(all_data))]
+
+    # Create Figure and Axes
+    fig, ax = plt.subplots(figsize=(10, 6))
+
+    # Create box plots
+    bp = ax.boxplot(
+        all_data,
+        labels=labels,
+        patch_artist=True,
+        showfliers=False,
+        whis=1.5
+    )
+
+    # Different patterns for each box
+    hatches = ['/', '\\', 'x', '.', '*', '-', '+', 'o']
+
+    for i, box in enumerate(bp['boxes']):
+        box.set_facecolor('white')
+        box.set_hatch(hatches[i % len(hatches)])
+        box.set_edgecolor('black')
+        box.set_linewidth(1.2)
+
+    # Make median clearly visible
+    for median in bp['medians']:
+        median.set_color('black')
+        median.set_linewidth(2)
+
+    # Make whiskers and caps clearly visible
+    for whisker in bp['whiskers']:
+        whisker.set_color('black')
+        whisker.set_linewidth(1.2)
+
+    for cap in bp['caps']:
+        cap.set_color('black')
+        cap.set_linewidth(1.2)
+
+    # Make outliers clearly visible
+    # for flier in bp['fliers']:
+    #     flier.set_marker('o')
+    #     flier.set_markerfacecolor('white')
+    #     flier.set_markeredgecolor('black')
+    #     flier.set_markersize(5)
+
+    ax.set_ylabel(ylabel)
+    ax.set_title(title)
+
+    ax.set_ylim(0, 1.5)
+    # ax.set_ylim(0, 2)
+
+    # Improve readability
+    ax.grid(axis='y', linestyle=':', linewidth=0.8, alpha=0.7)
+    ax.set_axisbelow(True)
+
+    # Save figure
+    fig.savefig(
+        filename,
+        dpi=300,
+        bbox_inches='tight'
+    )
+
+    return fig, ax
 
 def read_files_by_pattern(directory, pattern, encoding='utf-8'):
     file_paths = glob.glob(os.path.join(directory, pattern))
@@ -81,11 +142,13 @@ def main(algos=[""], num_entries=["3"], time_proto="npt", device="BBB") -> int:
     now = datetime.now()
     dt_string = now.strftime("%d-%m-%Y_%H%M%S")
 
+    
         
     for entries in num_entries:
         print("********************************")
         csv_filename = f"./analysis/{device}_{entries}_{dt_string}.csv"
         init_csv(csv_filename)
+        all_data_e2e = []
         for algo in algos:
             timestamps_publisher = []
             timestamps_receiver = []
@@ -205,6 +268,10 @@ def main(algos=[""], num_entries=["3"], time_proto="npt", device="BBB") -> int:
             print("")
 
             save_to_csv(csv_filename, algo, avg_msec_gen, gen_std, gen_var, avg_msec_proc, proc_std, proc_var, avg_transmission_delay, trans_std, trans_var, avg_E2E_delay, e2e_std, e2e_var)
+
+            all_data_e2e.append(e2e)
+
+        create_boxplots(all_data_e2e, algos, "Latency (ms)", "", f"./analysis/{device}_{entries}_{dt_string}.png")
 
     return 0
 
