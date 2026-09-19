@@ -112,7 +112,8 @@ main(int argc, char **argv)
 
         int i = 0;
 
-        for (i = 0; i < 1000; i++) {
+        for (i = 0; i < 10000; i++) {
+        // for (i = 0; i < 1000; i++) {
         // for (i = 0; i < 1; i++) {
             // Thread_sleep(500); 
             Thread_sleep(31); //≈32 frames/s per T1-1 Case Study.

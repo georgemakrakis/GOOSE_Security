@@ -37,9 +37,57 @@ def save_to_csv(filename, algo, gen_avg_time, gen_std, gen_var, proc_avg_time, p
 def get_std_var(list_of_interest):
     return np.std(list_of_interest), np.var(list_of_interest)
 
-import matplotlib.pyplot as plt
-import numpy as np
+def plot_mean_e2e_latency_frame_size(means,
+                          ylabel="Mean E2E latency (ms)",
+                          filename="mean_e2e_latency.png"):
 
+    fig, ax = plt.subplots(figsize=(9, 6))
+
+    markers = ['o', 's', '^', 'D', 'x']
+    linestyles = ['-', '--', '-.', ':', '-']
+
+    frame_sizes = [161, 209, 269]
+
+    for i, (algo, values) in enumerate(means.items()):
+        ax.plot(
+            frame_sizes,
+            values,
+            marker=markers[i % len(markers)],
+            linestyle=linestyles[i % len(linestyles)],
+            linewidth=1.8,
+            markersize=7,
+            label=algo
+        )
+
+    ax.set_xlabel("Frame size (bytes)")
+    ax.set_ylabel(ylabel)
+
+    ax.set_xticks(frame_sizes)
+
+    ax.grid(
+        axis='both',
+        linestyle=':',
+        linewidth=0.8,
+        alpha=0.7
+    )
+
+    ax.set_axisbelow(True)
+
+    # Put algorithm labels inside the plot
+    ax.legend(
+        loc="upper left",
+        frameon=True
+    )
+
+    fig.tight_layout()
+
+    fig.savefig(
+        filename,
+        dpi=400,
+        bbox_inches="tight"
+    )
+
+    return fig, ax
 
 def create_boxplots(all_data, labels=None, ylabel="Value",
                     title="Box Plot", filename="boxplots.png"):
@@ -61,9 +109,11 @@ def create_boxplots(all_data, labels=None, ylabel="Value",
 
     # Different patterns for each box
     hatches = ['/', '\\', 'x', '.', '*', '-', '+', 'o']
+    # Light colors to keep pattens still visible.
+    colors = ['lightblue', 'lightgreen', 'lightcoral', 'khaki', 'plum', 'lightgray']
 
     for i, box in enumerate(bp['boxes']):
-        box.set_facecolor('white')
+        box.set_facecolor(colors[i % len(colors)])
         box.set_hatch(hatches[i % len(hatches)])
         box.set_edgecolor('black')
         box.set_linewidth(1.2)
@@ -102,7 +152,7 @@ def create_boxplots(all_data, labels=None, ylabel="Value",
     # Save figure
     fig.savefig(
         filename,
-        dpi=300,
+        dpi=400,
         bbox_inches='tight'
     )
 
@@ -121,7 +171,7 @@ def read_files_by_pattern(directory, pattern, encoding='utf-8'):
             headings = next(reader)
             # TODO: shall that be a dictionary instead of tuple?
             file_contents = [ (float(row[0]), int(row[1])) for row in reader]
-            if len(file_contents) != 1000:
+            if len(file_contents) != 10000:
                 print (f"Issue with length of data in {file_path}. Len is: {len(file_contents)}")
                 return []
             # for row in reader:
@@ -142,7 +192,13 @@ def main(algos=[""], num_entries=["3"], time_proto="npt", device="BBB") -> int:
     now = datetime.now()
     dt_string = now.strftime("%d-%m-%Y_%H%M%S")
 
-    
+    e2e_means = {
+        "none": [],
+        "hmac": [],
+        "blake2b": [],
+        "blake2s": [],
+        "ascon": [],
+    }
         
     for entries in num_entries:
         print("********************************")
@@ -271,7 +327,12 @@ def main(algos=[""], num_entries=["3"], time_proto="npt", device="BBB") -> int:
 
             all_data_e2e.append(e2e)
 
-        create_boxplots(all_data_e2e, algos, "Latency (ms)", "", f"./analysis/{device}_{entries}_{dt_string}.png")
+            e2e_means[algo].append(avg_E2E_delay)
+
+        create_boxplots(all_data_e2e, algos, "Latency (ms)", "", f"./analysis/box_{device}_{entries}_{dt_string}.png")
+
+
+    plot_mean_e2e_latency_frame_size(means=e2e_means, filename=f"./analysis/line_{device}_{entries}_{dt_string}.png")
 
     return 0
 
