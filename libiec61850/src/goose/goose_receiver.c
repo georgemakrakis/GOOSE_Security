@@ -1124,6 +1124,7 @@ parseGoosePayload(GooseReceiver self, uint8_t* buffer, int apduLength, int exten
                 sqNum = BerDecoder_decodeUint32(buffer, elementLength, bufPos);
                 if (DEBUG_GOOSE_SUBSCRIBER)
                     printf("GOOSE_SUBSCRIBER:   Found sqNum: %u\n", sqNum);
+                // printf("GOOSE_SUBSCRIBER:   Found sqNum: %u\n", sqNum);
                 break;
 
             case 0x87:
@@ -1539,19 +1540,33 @@ GooseReceiver_tick(GooseReceiver self)
 
     // For timestamp
     struct timespec ts_receive;
-    clock_gettime(CLOCK_REALTIME, &ts_receive);
+    // clock_gettime(CLOCK_REALTIME, &ts_receive);
     
-    int packetSize = Ethernet_receivePacket(self->ethSocket, self->buffer, ETH_BUFFER_LENGTH);
-
+    int packetSize = Ethernet_receivePacket(self->ethSocket, self->buffer, ETH_BUFFER_LENGTH, &ts_receive);
     if (packetSize > 0) {
         
         // Start measuring time
         struct timespec start, end;
         clock_gettime(CLOCK_MONOTONIC, &start); // Start time
-
+        
         parseGooseMessage(self, self->buffer, packetSize);
+
         // Measure time
         clock_gettime(CLOCK_MONOTONIC, &end);
+
+        // printf("RX: %ld.%09ld\n",
+        //     ts_receive.tv_sec,
+        //     ts_receive.tv_nsec);
+
+        long long rx_us = 0LL;
+        if (ts_receive.tv_sec != 0) {
+                // Convert timestamp to microseconds (or nanoseconds for PTP)
+                rx_us = (long long)ts_receive.tv_sec * 1000000LL + ts_receive.tv_nsec / 1000;
+                // printf("GOT RX TIMESTAMP\n");
+        } else {
+            // Fallback: If hardware/kernel timestamping failed or wasn't configured on the interface
+            printf("Warning: Hardware/Software timestamp missing on received packet\n");
+        }
         
 
         double time_spent = (end.tv_sec - start.tv_sec) * 1000.0;
@@ -1560,7 +1575,8 @@ GooseReceiver_tick(GooseReceiver self)
         
         // For timestamp
         // Absolute microseconds since epoch
-        long long t_us = (long long)ts_receive.tv_sec * 1000000LL + ts_receive.tv_nsec / 1000;
+        long long t_us = rx_us;
+        // long long t_us = (long long)ts_receive.tv_sec * 1000000LL + ts_receive.tv_nsec / 1000;
 
         // Save the result to the file
         FILE *file = fopen(self->filename, "a");

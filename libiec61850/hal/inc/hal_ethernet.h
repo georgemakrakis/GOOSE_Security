@@ -12,6 +12,8 @@
 
 #include "hal_base.h"
 
+#include <time.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -122,7 +124,10 @@ PAL_API void
 Ethernet_destroySocket(EthernetSocket ethSocket);
 
 PAL_API void
-Ethernet_sendPacket(EthernetSocket ethSocket, uint8_t* buffer, int packetSize);
+Ethernet_sendPacket_bak(EthernetSocket ethSocket, uint8_t* buffer, int packetSize);
+
+PAL_API void
+Ethernet_sendPacket(EthernetSocket ethSocket, uint8_t* buffer, int packetSize, struct timespec* txTimestamp);
 
 /*
  * \brief set the receive mode of the Ethernet socket
@@ -169,7 +174,10 @@ Ethernet_setProtocolFilter(EthernetSocket ethSocket, uint16_t etherType);
  * \return size of message received in bytes
  */
 PAL_API int
-Ethernet_receivePacket(EthernetSocket ethSocket, uint8_t* buffer, int bufferSize);
+Ethernet_receivePacket_bak(EthernetSocket ethSocket, uint8_t* buffer, int bufferSize);
+
+PAL_API int
+Ethernet_receivePacket(EthernetSocket ethSocket, uint8_t* buffer, int bufferSize, struct timespec* rxTimestamp);
 
 /**
  * \brief Indicates if runtime provides support for direct Ethernet access

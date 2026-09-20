@@ -34,6 +34,8 @@
 #include <unistd.h>
 
 #include <string.h>
+#include <time.h>
+#include <linux/net_tstamp.h>
 
 #include "hal_ethernet.h"
 #include "lib_memory.h"
@@ -294,6 +296,16 @@ Ethernet_setMode(EthernetSocket self, EthernetSocketMode mode)
         {
             self->socketAddress.sll_pkttype = PACKET_HOST | PACKET_MULTICAST;
         }
+
+        // Use software timestamping flags instead of hardware
+        int flags = SOF_TIMESTAMPING_RX_SOFTWARE | 
+                    SOF_TIMESTAMPING_TX_SOFTWARE | 
+                    SOF_TIMESTAMPING_SOFTWARE;
+
+        if (setsockopt(self->rawSocket, SOL_SOCKET, SO_TIMESTAMPING, &flags, sizeof(flags)) < 0) {
+            perror("setsockopt SO_TIMESTAMPING failed");
+        }
+
     }
 }
 
@@ -320,6 +332,14 @@ Ethernet_addMulticastAddress(EthernetSocket self, const uint8_t* multicastAddres
         if (DEBUG_SOCKET)
             printf("ETHERNET_LINUX: Setting multicast address failed\n");
     }
+
+    // // Use software timestamping flags instead of hardware
+    // int flags = SOF_TIMESTAMPING_RX_SOFTWARE | 
+    //             SOF_TIMESTAMPING_SOFTWARE;
+
+    // if (setsockopt(self->rawSocket, SOL_SOCKET, SO_TIMESTAMPING, &flags, sizeof(flags)) < 0) {
+    //     perror("setsockopt SO_TIMESTAMPING failed");
+    // }
 }
 
 void
@@ -351,7 +371,7 @@ Ethernet_setProtocolFilter(EthernetSocket self, uint16_t etherType)
 
 /* non-blocking receive */
 int
-Ethernet_receivePacket(EthernetSocket self, uint8_t* buffer, int bufferSize)
+Ethernet_receivePacket_bak(EthernetSocket self, uint8_t* buffer, int bufferSize)
 {
     if (self->isBind == false)
     {
@@ -364,11 +384,125 @@ Ethernet_receivePacket(EthernetSocket self, uint8_t* buffer, int bufferSize)
     return recvfrom(self->rawSocket, buffer, bufferSize, MSG_DONTWAIT, 0, 0);
 }
 
+
+int
+Ethernet_receivePacket(EthernetSocket self, uint8_t* buffer, int bufferSize, struct timespec* rxTimestamp)
+{
+    if (self->isBind == false) {
+        if (bind(self->rawSocket, (struct sockaddr*) &self->socketAddress, sizeof(self->socketAddress)) == 0)
+            self->isBind = true;
+        else
+            return 0;
+    }
+    // 1. Prepare iovec to receive payload
+    struct iovec iov;
+    iov.iov_base = buffer;
+    iov.iov_len = bufferSize;
+
+    // 2. Prepare control buffer for timestamp metadata
+    char controlBuffer[256];
+
+    struct msghdr msg;
+    memset(&msg, 0, sizeof(msg));
+    msg.msg_iov = &iov;
+    msg.msg_iovlen = 1;
+    msg.msg_control = controlBuffer;
+    msg.msg_controllen = sizeof(controlBuffer);
+
+    // 3. Receive packet using recvmsg to get control metadata
+    int packetSize = recvmsg(self->rawSocket, &msg, MSG_DONTWAIT);
+    
+    // 4. Extract timestamp if packet received and output pointer provided
+    if (packetSize > 0 && rxTimestamp != NULL) {
+        memset(rxTimestamp, 0, sizeof(struct timespec));
+        struct cmsghdr* cmsg;
+        for (cmsg = CMSG_FIRSTHDR(&msg); cmsg != NULL; cmsg = CMSG_NXTHDR(&msg, cmsg)) {
+            if (cmsg->cmsg_level == SOL_SOCKET && cmsg->cmsg_type == SO_TIMESTAMPING) {
+                struct timespec* ts_array = (struct timespec*) CMSG_DATA(cmsg);
+                
+                // Prefer raw hardware timestamp (ts_array[2]), fallback to software (ts_array[0])
+                if (ts_array[2].tv_sec != 0 || ts_array[2].tv_nsec != 0) {
+                    *rxTimestamp = ts_array[2];
+                } else {
+                    *rxTimestamp = ts_array[0];
+                }
+                break;
+            }
+        }
+    }
+
+    return packetSize;
+}
+
 void
-Ethernet_sendPacket(EthernetSocket self, uint8_t* buffer, int packetSize)
+Ethernet_sendPacket_bak(EthernetSocket self, uint8_t* buffer, int packetSize)
 {
     sendto(self->rawSocket, buffer, packetSize, 0, (struct sockaddr*)&(self->socketAddress),
            sizeof(self->socketAddress));
+}
+
+void
+Ethernet_sendPacket(EthernetSocket self, uint8_t* buffer, int packetSize, struct timespec* txTimestamp)
+{
+    // 1. Send the packet
+    int bytesSent = sendto(self->rawSocket, buffer, packetSize, 0, 
+                           (struct sockaddr*)&(self->socketAddress), 
+                           sizeof(self->socketAddress));
+
+    // If send failed or caller didn't request a timestamp, return immediately
+    if (bytesSent <= 0 || txTimestamp == NULL) {
+        printf("Ethernet_sendPacket error");
+        return;
+    }
+
+    memset(txTimestamp, 0, sizeof(struct timespec));
+
+    // 2. Explicitly poll for POLLERR (where MSG_ERRQUEUE events arrive)
+    struct pollfd pfd = { .fd = self->rawSocket, .events = POLLERR };
+    
+    if (poll(&pfd, 1, 10) > 0) { // 10 ms timeout
+        char controlBuffer[256];
+        char dummyBuffer[128];
+        
+        struct iovec iov = {
+            .iov_base = dummyBuffer,
+            .iov_len = sizeof(dummyBuffer)
+        };
+
+        struct msghdr msg;
+
+        // 3. Drain pending messages from MSG_ERRQUEUE
+        while (1) {
+            // Re-initialize msghdr on EVERY iteration
+            memset(&msg, 0, sizeof(msg));
+            msg.msg_iov = &iov;
+            msg.msg_iovlen = 1;
+            msg.msg_control = controlBuffer;
+            msg.msg_controllen = sizeof(controlBuffer); // Resets control buffer size
+
+            int res = recvmsg(self->rawSocket, &msg, MSG_ERRQUEUE | MSG_DONTWAIT);
+            if (res <= 0) {
+                break; // Queue emptied or no more messages available
+            }
+
+            struct cmsghdr* cmsg;
+            for (cmsg = CMSG_FIRSTHDR(&msg); cmsg != NULL; cmsg = CMSG_NXTHDR(&msg, cmsg)) {
+                if (cmsg->cmsg_level == SOL_SOCKET && cmsg->cmsg_type == SO_TIMESTAMPING) {
+                    struct timespec* ts_array = (struct timespec*) CMSG_DATA(cmsg);
+
+                    // Prefer raw hardware timestamp [2], fallback to kernel software timestamp [0]
+                    if (ts_array[2].tv_sec != 0 || ts_array[2].tv_nsec != 0) {
+                        *txTimestamp = ts_array[2];
+                    } else if (ts_array[0].tv_sec != 0 || ts_array[0].tv_nsec != 0) {
+                        *txTimestamp = ts_array[0];
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    return;
 }
 
 void

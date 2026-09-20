@@ -383,6 +383,7 @@ createGoosePayload(GoosePublisher self, LinkedList dataSetValues, uint8_t* buffe
     goosePduLength += 2 + 8; /* for T (UTCTIME) */
 
     goosePduLength += 2 + BerEncoder_UInt32determineEncodedSize(self->sqNum);
+    // printf("Sender sqNum %d \n", self->sqNum);
 
     goosePduLength += 2 + BerEncoder_UInt32determineEncodedSize(self->stNum);
 
@@ -785,15 +786,28 @@ GoosePublisher_publish(GoosePublisher self, LinkedList dataSet)
     struct timespec ts_send;
     clock_gettime(CLOCK_REALTIME, &ts_send);
     
-    Ethernet_sendPacket(self->ethernetSocket, self->buffer, self->payloadStart + self->payloadLength);
+    Ethernet_sendPacket_bak(self->ethernetSocket, self->buffer, self->payloadStart + self->payloadLength);
+    // Ethernet_sendPacket(self->ethernetSocket, self->buffer, self->payloadStart + self->payloadLength, &ts_send);
 
     double time_spent = (end.tv_sec - start.tv_sec) * 1000.0;
     time_spent += (end.tv_nsec - start.tv_nsec) / 1000000.0;
     // printf("%s Time measured: %.8f milliseconds.\n", GoosePublisher_getCryptoAlgo(self), time_spent);
     
+    // printf("TX: %ld.%09ld\n",
+    //    ts_send.tv_sec,
+    //    ts_send.tv_nsec);
+
     // For timestamp
     // Absolute microseconds since epoch
     long long t_us = (long long)ts_send.tv_sec * 1000000LL + ts_send.tv_nsec / 1000;
+
+    // long long t_us = 0LL;
+    // if (ts_send.tv_sec != 0) {
+    //     // Timestamp captured at kernel network driver handoff
+    //     t_us = (long long)ts_send.tv_sec * 1000000LL + ts_send.tv_nsec / 1000;
+    // } else {
+    //     printf("Warning: Hardware/Software timestamp missing on sent packet\n");
+    // }
 
     // Save the result to the file
     FILE *file = fopen(self->filename, "a");

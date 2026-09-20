@@ -33,9 +33,12 @@
 #include <stdio.h>
 
 #include <string.h>
+#include <time.h>
 
 #include "lib_memory.h"
 #include "hal_ethernet.h"
+
+
 
 #ifndef DEBUG_SOCKET
 #define DEBUG_SOCKET 0
