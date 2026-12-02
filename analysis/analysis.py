@@ -12,6 +12,14 @@ sizes_mapping = {
     "30": "size_30_269",
 }
 
+algos_case_mapping = {
+    "none": "None",
+    "hmac": "HMAC-SHA256",
+    "blake2b": "BLAKE2b",
+    "blake2s": "BLAKE2s",
+    "ascon": "ASCON-MAC"
+}
+
 def init_csv(filename):
     with open(filename, "w", newline="") as csvfile:
         fieldnames = ["algo", "gen_avg_time", "proc_avg_time", "trans_avg_time", "e2e_avg_time",
@@ -70,6 +78,9 @@ def plot_mean_true_net_latency_frame_size(means,
     frame_sizes = [161, 209, 269]
 
     for i, (algo, values) in enumerate(means.items()):
+
+        algo_label = algos_case_mapping[algo]
+
         if values:
             ax.plot(
                 frame_sizes,
@@ -78,7 +89,7 @@ def plot_mean_true_net_latency_frame_size(means,
                 linestyle=linestyles[i % len(linestyles)],
                 linewidth=1.8,
                 markersize=7,
-                label=algo
+                label=algo_label
             )
 
     ax.set_xlabel("Frame size (bytes)")
@@ -126,10 +137,15 @@ def plot_gen_proc_overhead_stacked(gen_overhead_means, proc_overhead_means,
         edgecolor="black"
     )
 
-    ax.set_xlabel("Algorithm")
-    ax.set_ylabel(ylabel)
+    algos_labels = list(algos_case_mapping.values())
+
+    # ax.set_xlabel("Algorithm", fontsize=15)
+    ax.set_ylabel(ylabel, fontsize=15)
     ax.set_xticks(x)
-    ax.set_xticklabels(algos)
+    ax.set_xticklabels(algos_labels[1:])
+
+    ax.tick_params(axis='both', which='major', labelsize=15)
+    ax.tick_params(axis='both', which='minor', labelsize=15)
 
     ax.set_ylim(0, 0.16)
 
@@ -162,6 +178,9 @@ def plot_mean_e2e_latency_frame_size(means,
     frame_sizes = [161, 209, 269]
 
     for i, (algo, values) in enumerate(means.items()):
+
+        algo_label = algos_case_mapping[algo]
+
         ax.plot(
             frame_sizes,
             values,
@@ -169,7 +188,7 @@ def plot_mean_e2e_latency_frame_size(means,
             linestyle=linestyles[i % len(linestyles)],
             linewidth=1.8,
             markersize=7,
-            label=algo
+            label=algo_label
         )
 
     ax.set_xlabel("Frame size (bytes)")
@@ -252,8 +271,12 @@ def create_boxplots(all_data, labels=None, ylabel="Value",
     #     flier.set_markeredgecolor('black')
     #     flier.set_markersize(5)
 
-    ax.set_ylabel(ylabel)
+    # ax.set_xlabel("Algorithm", fontsize=15)
+    ax.set_ylabel(ylabel, fontsize=15)
     ax.set_title(title)
+
+    ax.tick_params(axis='both', which='major', labelsize=15)
+    ax.tick_params(axis='both', which='minor', labelsize=15)
 
    
     ax.set_ylim(0, 1.3)
@@ -505,7 +528,7 @@ def main(algos=[""], num_entries=["3"], time_proto="npt", devices=["BBB", "RPi"]
             
             # create_boxplots(all_data_e2e, algos, "Latency (ms)", "", f"./analysis/box_{device}_{entries}_{dt_string}.png")
 
-            create_boxplots(all_gen_proc_ratios, algos, "Generatio-to-Processing Ratio", "", f"./analysis/box_RATIOS_{device}_{entries}_{dt_string}.png")
+            create_boxplots(all_gen_proc_ratios, list(algos_case_mapping.values()), "Generation-to-Processing Ratio", "", f"./analysis/box_RATIOS_{device}_{entries}_{dt_string}.png")
 
         
         # plot_mean_e2e_latency_frame_size(means=e2e_means, filename=f"./analysis/line_{device}_{entries}_{dt_string}.png")
